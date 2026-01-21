@@ -9,6 +9,7 @@ import {
     CardTitle,
 } from "@/components/ui/card";
 import { RobotCheck } from "@/components/ui/robot-check";
+import { Loader } from "@/components/ui/loader";
 import { motion } from "framer-motion";
 import { Database, GitBranch, Zap } from "lucide-react";
 import { staggerContainer, slideUp } from "@/lib/motion-variants";
@@ -295,6 +296,111 @@ export default function PremiumShowcase() {
                                         <div className="h-1 w-1 rounded-full bg-muted-foreground" />
                                         Auto-Retry: Auto-starts, fails with red X, click to retry
                                     </p>
+                                </div>
+                            </CardContent>
+                        </Card>
+                    </motion.div>
+
+                    {/* Loader Showcase */}
+                    <motion.div variants={slideUp}>
+                        <Card>
+                            <CardHeader>
+                                <CardTitle>System Loader</CardTitle>
+                                <CardDescription>
+                                    Premium loading indicators - Spinner and Dots variants
+                                </CardDescription>
+                            </CardHeader>
+                            <CardContent className="space-y-8">
+                                {/* Spinner Variant */}
+                                <div className="space-y-4">
+                                    <h4 className="text-sm font-medium text-muted-foreground uppercase tracking-wide">
+                                        Spinner
+                                    </h4>
+                                    <div className="grid grid-cols-5 gap-8">
+                                        <div className="flex flex-col items-center gap-3">
+                                            <div className="flex h-16 items-center justify-center">
+                                                <Loader size="xs" variant="spinner" />
+                                            </div>
+                                            <div className="text-center">
+                                                <p className="text-xs font-medium text-foreground">XS</p>
+                                                <p className="text-[10px] text-muted-foreground">12×12px</p>
+                                            </div>
+                                        </div>
+                                        <div className="flex flex-col items-center gap-3">
+                                            <div className="flex h-16 items-center justify-center">
+                                                <Loader size="sm" variant="spinner" />
+                                            </div>
+                                            <div className="text-center">
+                                                <p className="text-xs font-medium text-foreground">SM</p>
+                                                <p className="text-[10px] text-muted-foreground">16×16px</p>
+                                            </div>
+                                        </div>
+                                        <div className="flex flex-col items-center gap-3">
+                                            <div className="flex h-16 items-center justify-center">
+                                                <Loader size="md" variant="spinner" />
+                                            </div>
+                                            <div className="text-center">
+                                                <p className="text-xs font-medium text-foreground">MD</p>
+                                                <p className="text-[10px] text-muted-foreground">24×24px</p>
+                                            </div>
+                                        </div>
+                                        <div className="flex flex-col items-center gap-3">
+                                            <div className="flex h-16 items-center justify-center">
+                                                <Loader size="lg" variant="spinner" />
+                                            </div>
+                                            <div className="text-center">
+                                                <p className="text-xs font-medium text-foreground">LG</p>
+                                                <p className="text-[10px] text-muted-foreground">32×32px</p>
+                                            </div>
+                                        </div>
+                                        <div className="flex flex-col items-center gap-3">
+                                            <div className="flex h-16 items-center justify-center">
+                                                <Loader size="xl" variant="spinner" />
+                                            </div>
+                                            <div className="text-center">
+                                                <p className="text-xs font-medium text-foreground">XL</p>
+                                                <p className="text-[10px] text-muted-foreground">48×48px</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Dots Variant */}
+                                <div className="space-y-4">
+                                    <h4 className="text-sm font-medium text-muted-foreground uppercase tracking-wide">
+                                        Dots
+                                    </h4>
+                                    <div className="grid grid-cols-5 gap-8">
+                                        {["xs", "sm", "md", "lg", "xl"].map((size) => (
+                                            <div key={size} className="flex flex-col items-center gap-3">
+                                                <div className="flex h-16 items-center justify-center">
+                                                    <Loader size={size as any} variant="dots" />
+                                                </div>
+                                                <p className="text-xs font-medium text-foreground uppercase">{size}</p>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                {/* Color Variants */}
+                                <div className="space-y-4 pt-4 border-t border-border">
+                                    <h4 className="text-sm font-medium text-muted-foreground uppercase tracking-wide">
+                                        Color Variants
+                                    </h4>
+                                    <div className="flex items-center gap-8">
+                                        <div className="flex flex-col items-center gap-3">
+                                            <Loader size="lg" variant="spinner" color="primary" />
+                                            <p className="text-xs font-medium text-foreground">Primary (Red)</p>
+                                        </div>
+                                        <div className="flex flex-col items-center gap-3 bg-brand-red rounded-lg p-4">
+                                            <Loader size="lg" variant="spinner" color="white" />
+                                            <p className="text-xs font-medium text-white">White</p>
+                                        </div>
+                                        <div className="flex flex-col items-center gap-3">
+                                            <Loader size="lg" variant="spinner" color="muted" />
+                                            <p className="text-xs font-medium text-foreground">Muted</p>
+                                        </div>
+                                    </div>
                                 </div>
                             </CardContent>
                         </Card>

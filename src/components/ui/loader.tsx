@@ -43,27 +43,51 @@ export function Loader({
     const config = sizeConfig[size];
 
     if (variant === "spinner") {
-        const colorValue = color === "primary" ? "#E31E24" :
+        const strokeColor = color === "primary" ? "#E31E24" :
             color === "white" ? "#FFFFFF" :
                 "rgb(156, 163, 175)";
 
         return (
-            <motion.div
-                className={cn(
-                    config.container,
-                    "rounded-full",
-                    className
-                )}
-                style={{
-                    background: `conic-gradient(from 0deg, ${colorValue} 0deg, ${colorValue} 90deg, transparent 180deg)`,
-                }}
-                animate={{ rotate: 360 }}
-                transition={{
-                    duration: 0.8,
-                    repeat: Infinity,
-                    ease: "linear",
-                }}
-            />
+            <div className={cn(config.container, "relative", className)}>
+                <svg className="w-full h-full" viewBox="0 0 50 50">
+                    <motion.circle
+                        cx="25"
+                        cy="25"
+                        r="20"
+                        fill="none"
+                        stroke={strokeColor}
+                        strokeWidth="3"
+                        strokeLinecap="round"
+                        initial={{
+                            strokeDasharray: "1, 150",
+                            strokeDashoffset: 0,
+                            rotate: 0,
+                        }}
+                        animate={{
+                            strokeDasharray: ["1, 150", "90, 150", "90, 150"],
+                            strokeDashoffset: [0, -35, -124],
+                            rotate: 360,
+                        }}
+                        transition={{
+                            strokeDasharray: {
+                                duration: 1.5,
+                                repeat: Infinity,
+                                ease: "easeInOut",
+                            },
+                            strokeDashoffset: {
+                                duration: 1.5,
+                                repeat: Infinity,
+                                ease: "easeInOut",
+                            },
+                            rotate: {
+                                duration: 2,
+                                repeat: Infinity,
+                                ease: "linear",
+                            },
+                        }}
+                    />
+                </svg>
+            </div>
         );
     }
 

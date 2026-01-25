@@ -1,7 +1,8 @@
 @import "tailwindcss";
 
+/* Main Theme Configuration */
 @theme {
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-outfit), ui-sans-serif, system-ui, sans-serif;
 
   /* Brand Colors */
   --color-brand-red: var(--brand-red);
@@ -45,93 +46,266 @@
   --color-ring: var(--ring);
 }
 
+/* Variable Definitions */
 @layer base {
+
   :root {
-    /* Brand Colors */
-    --brand-red: #E31E24;
+    /* --- Brand Primitives --- */
+    --brand-red: #E6555A;
+    /* Paler, Softer Red */
     --brand-white: #FFFFFF;
-    --brand-dark: #171717;
-    --brand-charcoal: #252525;
 
-    /* Red Variations */
-    --red-hover: #C41A1F;
-    --red-active: #A51619;
-    --red-glow: rgba(227, 30, 36, 0.2);
-    --red-glow-strong: rgba(227, 30, 36, 0.4);
+    /* --- Light Mode (Default) --- */
+    --background: #F7F8FB;
+    --surface: #FFFFFF;
+    --surface-hover: #E7EBF3;
+    --surface-muted: #E7EBF3;
 
-    /* Neutral Scale */
-    --gray-50: #F9F9F9;
-    --gray-100: #E5E5E5;
-    --gray-200: #CCCCCC;
-    --gray-300: #B3B3B3;
-    --gray-400: #999999;
-    --gray-500: #808080;
-    --gray-600: #666666;
-    --gray-700: #4D4D4D;
-    --gray-800: #333333;
-    --gray-900: #1A1A1A;
+    --foreground: #012134;
+    /* Brand Navy */
+    --foreground-muted: #4B5563;
+    --foreground-subtle: #9CA3AF;
 
-    /* Semantic Colors */
-    --success: #10B981;
-    --success-glow: rgba(16, 185, 129, 0.2);
-    --warning: #F59E0B;
-    --warning-glow: rgba(245, 158, 11, 0.2);
-    --info: #3B82F6;
-    --info-glow: rgba(59, 130, 246, 0.2);
-    --error: var(--brand-red);
+    --input-bg: #FFFFFF;
 
-    /* Backgrounds */
-    --background: var(--brand-dark);
-    --surface: var(--brand-charcoal);
-    --surface-hover: #2A2A2A;
-    --foreground: var(--brand-white);
-    --foreground-muted: var(--gray-400);
-
-    /* Borders */
-    --border: rgba(255, 255, 255, 0.05);
-    --border-hover: rgba(227, 30, 36, 0.3);
+    --border: #E7EBF3;
+    --border-hover: #CBD5E1;
     --border-focus: var(--brand-red);
 
-    /* Shadows */
-    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
-    --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.3);
-    --shadow-lg: 0 12px 24px rgba(0, 0, 0, 0.4);
-    --shadow-glow: 0 0 20px var(--red-glow);
+    --secondary: #E7EBF3;
+    --muted: #E7EBF3;
+    --muted-foreground: #4B5563;
 
-    /* Component Tokens */
+    /* Semantic */
+    --success: #10B981;
+    --destructive: #E6555A;
+    --warning: #F59E0B;
+
+    /* Components */
     --card: var(--surface);
     --card-foreground: var(--foreground);
     --popover: var(--surface);
     --popover-foreground: var(--foreground);
-
     --primary: var(--brand-red);
-    --primary-foreground: var(--brand-white);
-
-    --secondary: var(--surface);
+    --primary-foreground: #FFFFFF;
     --secondary-foreground: var(--foreground);
-
-    --muted: var(--gray-800);
-    --muted-foreground: var(--gray-400);
-
-    --accent: var(--brand-red);
-    --accent-foreground: var(--brand-white);
-
-    --destructive: var(--brand-red);
-    --destructive-foreground: var(--brand-white);
-
     --input: var(--border);
     --ring: var(--brand-red);
-    --radius: 4px;
-  }
-}
+    --radius: 16px;
+    --radius-sm: 12px;
+    --radius-md: 16px;
+    --radius-lg: 20px;
+    --radius-xl: 24px;
 
-@layer base {
+    /* Premium Shadows */
+    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.03), 0 1px 3px 0 rgb(0 0 0 / 0.02);
+    --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.05), 0 2px 4px -2px rgb(0 0 0 / 0.03);
+    --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.06), 0 4px 6px -4px rgb(0 0 0 / 0.05);
+    --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.08), 0 8px 10px -6px rgb(0 0 0 / 0.06);
+
+    /* Glassmorphism */
+    --glass-bg: rgba(255, 255, 255, 0.7);
+    --glass-border: rgba(255, 255, 255, 0.18);
+    --glass-blur: blur(10px);
+
+    /* Legacy/UI Mapping */
+    --ui-color-accent-main-primary: #E6555A;
+    --ui-color-accent-main-primary-alt: #D14247;
+    --ui-color-accent-main-primary-alt-2: #FF7880;
+
+    /* Gravity UI Light Overrides (All Brand Tokens) */
+    --g-color-primary: var(--brand-red);
+    --g-color-base-brand: var(--brand-red);
+    --g-color-base-brand-hover: #D14247;
+    --g-color-text-brand: var(--brand-red);
+    --g-color-line-brand: var(--brand-red);
+
+    /* Private/Internal overrides just in case */
+    --g-color-private-brand-500: var(--brand-red);
+  }
+
+  /* Select Gravity Root explicitly for Light Mode fallbacks if not handled by :root */
+  .g-root,
+  .g-root_theme_light {
+    --g-color-base-brand: #E6555A !important;
+    --g-color-base-brand-hover: #D14247 !important;
+    --g-color-text-brand: #E6555A !important;
+    --g-color-line-brand: #E6555A !important;
+    --g-color-private-brand-500: #E6555A !important;
+
+    /* FORCE WHITE TEXT ON BRAND BUTTONS (Light Mode) */
+    --g-color-text-contrast: #FFFFFF !important;
+    --g-color-text-light-primary: #FFFFFF !important;
+    --g-color-text-inverted-primary: #FFFFFF !important;
+  }
+
+  /* --- Dark Mode --- */
+  .dark,
+  .g-root_theme_dark {
+    --background: #0F0F11;
+    --surface: #18181B;
+
+    --surface-hover: #27272A;
+    --surface-muted: #18181B;
+
+    /* Dark Mode Shadows */
+    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.3), 0 1px 3px 0 rgb(0 0 0 / 0.2);
+    --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.4), 0 2px 4px -2px rgb(0 0 0 / 0.3);
+    --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.5), 0 4px 6px -4px rgb(0 0 0 / 0.4);
+    --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.6), 0 8px 10px -6px rgb(0 0 0 / 0.5);
+
+    /* Dark Glassmorphism */
+    --glass-bg: rgba(24, 24, 27, 0.7);
+    --glass-border: rgba(255, 255, 255, 0.1);
+    --glass-blur: blur(12px);
+
+    --foreground: #D3D3D4;
+    /* Light Grey */
+    --foreground-muted: #9CA3AF;
+    --foreground-subtle: #6B7280;
+
+    --input-bg: #343336;
+
+    --border: #343336;
+    --border-hover: #3F3F41;
+
+    --secondary: #343336;
+    --muted: #343336;
+    --muted-foreground: #9CA3AF;
+
+    --success: #10B981;
+    --destructive: #E6555A;
+
+    /* Gravity UI Dark Overrides */
+
+    /* 1. Base Variables */
+    --g-color-primary: #E6555A !important;
+    --g-color-primary-hover: #D14247 !important;
+
+    /* 2. Brand Specifics */
+    --g-color-base-brand: #E6555A !important;
+    --g-color-base-brand-hover: #D14247 !important;
+    --g-color-text-brand: #E6555A !important;
+    --g-color-line-brand: #E6555A !important;
+
+    /* 3. ACTION SPECIFICS (Crucial for Action Buttons) */
+    --g-color-base-action: #E6555A !important;
+    --g-color-base-action-hover: #D14247 !important;
+
+    /* 4. Selection & Internal */
+    --g-color-private-brand-500: #E6555A !important;
+    --g-color-base-selection: rgba(230, 85, 90, 0.4) !important;
+    --g-color-base-selection-hover: rgba(230, 85, 90, 0.5) !important;
+
+    /* 5. Text Contrast (Force White) */
+    --g-color-text-contrast: #FFFFFF !important;
+    --g-color-text-light-primary: #FFFFFF !important;
+    --g-color-text-inverted-primary: #FFFFFF !important;
+  }
+
   * {
     @apply border-border;
   }
 
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground transition-colors duration-300;
     font-feature-settings: "rlig" 1, "calt" 1;
+  }
+
+  /* BUTTON-SPECIFIC OVERRIDE - ENABLED ACTION BUTTONS ONLY */
+  .g-button_view_action:not([disabled]):not(.g-button_disabled):not([aria-disabled="true"]),
+  .g-button_view_action:not([disabled]):not(.g-button_disabled):not([aria-disabled="true"]) * {
+    color: #FFFFFF !important;
+    --g-color-text-primary: #FFFFFF !important;
+    fill: #FFFFFF !important;
+  }
+
+  /* BUTTON-SPECIFIC OVERRIDE - DISABLED BUTTONS (Force Dimmed/Grey) */
+  .g-button_view_action[disabled],
+  .g-button_view_action.g-button_disabled,
+  .g-button_view_action[aria-disabled="true"],
+  .g-button_view_action[disabled] *,
+  .g-button_view_action.g-button_disabled *,
+  .g-button_view_action[aria-disabled="true"] * {
+    color: #6B7280 !important;
+    /* Standard Grey-500 */
+    --g-color-text-primary: #6B7280 !important;
+    fill: #6B7280 !important;
+    opacity: 0.7 !important;
+  }
+
+  /* --- NUCLEAR BACK BUTTON OVERRIDE --- */
+  /* Target the class specifically with high specificity */
+  .g-button.clean-back-button,
+  .g-button.clean-back-button:hover,
+  .g-button.clean-back-button:focus,
+  .g-button.clean-back-button:active,
+  .g-button.clean-back-button.g-button_pressed {
+    background: transparent !important;
+    background-color: transparent !important;
+    border-color: transparent !important;
+    --g-color-base-flat: transparent !important;
+    --g-color-base-flat-hover: transparent !important;
+    --g-color-base-flat-pressed: transparent !important;
+  }
+
+  /* Hide the pseudo-elements that often hold the background layer in Gravity */
+  .g-button.clean-back-button::before,
+  .g-button.clean-back-button::after {
+    display: none !important;
+    content: none !important;
+    background: transparent !important;
+  }
+
+  /* Enforce hover text color - Pale Base Brand */
+  .g-button.clean-back-button:hover,
+  .g-button.clean-back-button:hover * {
+    color: #FF8F94 !important;
+    /* Pale/Lighter Red */
+    --g-color-text-primary: #FF8F94 !important;
+    fill: #FF8F94 !important;
+  }
+
+  /* Hide scrollbar utility */
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    /* IE and Edge */
+    scrollbar-width: none;
+    /* Firefox */
+  }
+
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+    /* Chrome, Safari and Opera */
+  }
+
+  html {
+    scrollbar-gutter: stable;
+  }
+}
+
+/* Drag overlay animation with bounce effect */
+@keyframes dragAppear {
+  0% {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Node appear animation */
+@keyframes nodeAppear {
+  0% {
+    opacity: 0;
+    transform: scale(0.95) translateY(-10px);
+  }
+
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
   }
 }

@@ -1,0 +1,200 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Briefcase, ChevronRight, Gift, House, LayoutHeader, Persons } from "@gravity-ui/icons";
+import { Icon } from "@gravity-ui/uikit";
+import Image from "next/image";
+import gsap from "gsap";
+import { useAuthStore } from "@/lib/auth/store";
+import { MenuGroup } from "./menu-group";
+import { SettingsMenu } from "./settings-menu";
+
+const COLLABORATIVE_GROUP = {
+  id: "collaborative",
+  title: "Совместная работа",
+  icon: Persons,
+  items: [
+    { icon: House, label: "Главная", href: "/dashboard" },
+    { icon: House, label: "Группы", href: "/groups" },
+    { icon: LayoutHeader, label: "Лента", href: "/feed" },
+    { icon: Briefcase, label: "Мессенджер", href: "/messenger" },
+    { icon: Gift, label: "Календарь", href: "/calendar" },
+  ],
+};
+
+const OTHER_GROUPS = [
+  {
+    id: "content",
+    title: "Разделы",
+    icon: LayoutHeader,
+    items: [
+      { icon: Persons, label: "Пользователи", href: "/users" },
+      { icon: Persons, label: "Кадры", href: "/hr", permission: "hr.view" },
+      { icon: Briefcase, label: "Организация", href: "/organization" },
+    ],
+  },
+];
+
+interface SidebarProps {
+  defaultCollapsed?: boolean;
+  defaultExpandedGroups?: string[];
+}
+
+export function Sidebar({ defaultCollapsed = false, defaultExpandedGroups = ["collaborative"] }: SidebarProps) {
+  const [isCollapsed, setIsCollapsed] = useState(defaultCollapsed);
+  const [expandedGroups, setExpandedGroups] = useState<string[]>(defaultExpandedGroups);
+  const loaded = useAuthStore((s) => s.loaded);
+  const permissions = useAuthStore((s) => s.permissions);
+  const isRoot = permissions.includes("*");
+
+  const sidebarRef = useRef<HTMLElement>(null);
+  const hoverIndicatorRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!sidebarRef.current) return;
+
+    const labels = sidebarRef.current.querySelectorAll(".sidebar-label");
+    const arrows = sidebarRef.current.querySelectorAll(".sidebar-arrow");
+
+    if (isCollapsed) {
+      gsap.to(labels, {
+        opacity: 0,
+        x: -10,
+        duration: 0.2,
+        ease: "power2.out",
+        stagger: 0.02,
+      });
+      gsap.to(arrows, {
+        opacity: 0,
+        duration: 0.2,
+        ease: "power2.out",
+      });
+      return;
+    }
+
+    gsap.fromTo(
+      labels,
+      { opacity: 0, x: -10 },
+      {
+        opacity: 1,
+        x: 0,
+        duration: 0.3,
+        ease: "power2.out",
+        stagger: 0.02,
+        delay: 0.1,
+      },
+    );
+    gsap.fromTo(
+      arrows,
+      { opacity: 0 },
+      {
+        opacity: 1,
+        duration: 0.3,
+        ease: "power2.out",
+        delay: 0.1,
+      },
+    );
+  }, [isCollapsed]);
+
+  const toggleCollapse = () => {
+    const newState = !isCollapsed;
+    setIsCollapsed(newState);
+    localStorage.setItem("sidebar-collapsed", String(newState));
+    document.cookie = `sidebar-collapsed=${newState}; path=/; max-age=31536000`;
+  };
+
+  const toggleGroup = (groupId: string) => {
+    const newExpandedGroups = expandedGroups.includes(groupId)
+      ? expandedGroups.filter((id) => id !== groupId)
+      : [...expandedGroups, groupId];
+
+    setExpandedGroups(newExpandedGroups);
+    localStorage.setItem("sidebar-expanded-groups", JSON.stringify(newExpandedGroups));
+    document.cookie = `sidebar-expanded-groups=${JSON.stringify(newExpandedGroups)}; path=/; max-age=31536000`;
+  };
+
+  return (
+    <div className="h-screen p-3">
+      <aside
+        ref={sidebarRef}
+        suppressHydrationWarning
+        className={`
+          relative
+          h-full flex flex-col bg-surface rounded-[24px] transition-all duration-300 ease-out
+          ${isCollapsed ? "w-[72px]" : "w-[280px]"}
+        `}
+        style={{
+          boxShadow: "0 4px 16px 0 rgb(0 0 0 / 0.08)",
+          scrollbarWidth: "none",
+        }}
+      >
+        <div
+          ref={hoverIndicatorRef}
+          className="absolute pointer-events-none rounded-[12px]"
+          style={{
+            opacity: 0,
+            backgroundColor: "rgba(255, 255, 255, 0.05)",
+            backdropFilter: "blur(8px)",
+            zIndex: 1,
+          }}
+        />
+
+        <div className="px-5 py-5 border-b border-border/50 flex items-center gap-3">
+          <div suppressHydrationWarning>
+            <button
+              onClick={toggleCollapse}
+              className="menu-item-hover cursor-pointer flex-shrink-0 w-9 h-9 rounded-[10px] flex items-center justify-center transition-colors relative z-10"
+              aria-label={isCollapsed ? "Развернуть меню" : "Свернуть меню"}
+              type="button"
+            >
+              <Icon data={ChevronRight} size={20} className={`text-foreground/70 transition-transform ${isCollapsed ? "" : "rotate-180"}`} />
+            </button>
+          </div>
+
+          {!isCollapsed && (
+            <div className="flex items-center gap-2 overflow-hidden" suppressHydrationWarning>
+              <Image src="/logo.svg" alt="RPlus" width={100} height={32} className="flex-shrink-0 transition-none" />
+            </div>
+          )}
+        </div>
+
+        <nav className="flex-1 overflow-y-auto p-3 space-y-1" style={{ scrollbarWidth: "none" }} suppressHydrationWarning>
+          <MenuGroup
+            {...COLLABORATIVE_GROUP}
+            isExpanded={expandedGroups.includes(COLLABORATIVE_GROUP.id)}
+            isCollapsed={isCollapsed}
+            onToggle={() => toggleGroup(COLLABORATIVE_GROUP.id)}
+          />
+
+          {OTHER_GROUPS.map((group) => {
+            const visibleItems = group.items.filter((item: { permission?: string }) => {
+              const required = item.permission;
+              if (!required) return true;
+              if (!loaded) return false;
+              if (isRoot) return true;
+              return permissions.includes(required);
+            });
+
+            if (visibleItems.length === 0) return null;
+
+            return (
+              <MenuGroup
+                key={group.id}
+                {...group}
+                items={visibleItems}
+                isExpanded={expandedGroups.includes(group.id)}
+                isCollapsed={isCollapsed}
+                onToggle={() => toggleGroup(group.id)}
+              />
+            );
+          })}
+        </nav>
+
+        <div className="px-3 py-3 border-t border-border/50">
+          <SettingsMenu isCollapsed={isCollapsed} />
+        </div>
+      </aside>
+    </div>
+  );
+}
+

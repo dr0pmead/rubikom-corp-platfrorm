@@ -1,102 +1,150 @@
-'use client';
+﻿'use client';
 
-import React, { useRef, useState } from 'react';
-import { useFlowStore } from '../store';
+import React, { useRef, useState, useEffect } from 'react';
+import { motion, useMotionValue, useVelocity, useDragControls } from 'framer-motion';
 import { FlowRenderer } from '../engine/renderer';
 import { cn } from '@/lib/utils';
 
 export const FlowCanvas = () => {
     const containerRef = useRef<HTMLDivElement>(null);
     const contentRef = useRef<HTMLDivElement>(null);
-    const [cameraPosition, setCameraPosition] = useState({ x: 0, y: 0 });
+    const [constraints, setConstraints] = useState({ left: -2000, right: 2000, top: -2000, bottom: 2000 });
     const [zoom, setZoom] = useState(1);
-    const [isDragging, setIsDragging] = useState(false);
-    const dragStartPos = useRef({ x: 0, y: 0, cameraX: 0, cameraY: 0 });
 
-    const handleWheel = (e: React.WheelEvent) => {
-        e.preventDefault();
+    // 1. MAGIC FIX: Drag Controls
+    // Позволяет начать перетаскивание с любого места, даже если "скатерть" уехала
+    const dragControls = useDragControls();
 
-        if (e.ctrlKey || e.metaKey) {
-            // Zoom
-            const delta = -e.deltaY * 0.001;
-            setZoom(prev => Math.min(Math.max(prev + delta, 0.5), 2));
-        } else {
-            // Pan - simple, no boundaries for now
-            setCameraPosition(prev => ({
-                x: prev.x - e.deltaX,
-                y: prev.y - e.deltaY
-            }));
-        }
-    };
+    const x = useMotionValue(0);
+    const y = useMotionValue(0);
+    const velocityX = useVelocity(x);
+    const velocityY = useVelocity(y);
 
-    const handlePointerDown = (e: React.PointerEvent) => {
-        // Only start camera drag if clicking on the background (not on nodes)
-        const target = e.target as HTMLElement;
-        const isBackground = target === containerRef.current ||
-            !target.closest('[role="button"]');
+    const updateConstraints = () => {
+        if (!containerRef.current || !contentRef.current) return;
 
-        if (isBackground) {
-            setIsDragging(true);
-            dragStartPos.current = {
-                x: e.clientX,
-                y: e.clientY,
-                cameraX: cameraPosition.x,
-                cameraY: cameraPosition.y
-            };
-        }
-    };
+        const viewport = containerRef.current.getBoundingClientRect();
+        const nodes = contentRef.current.querySelectorAll('.flow-node-entity');
 
-    const handlePointerMove = (e: React.PointerEvent) => {
-        if (!isDragging) return;
+        if (nodes.length === 0) return;
 
-        const deltaX = e.clientX - dragStartPos.current.x;
-        const deltaY = e.clientY - dragStartPos.current.y;
+        // Получаем текущее смещение камеры (чтобы вычесть его и получить "чистые" координаты)
+        const currentX = x.get();
+        const currentY = y.get();
 
-        setCameraPosition({
-            x: dragStartPos.current.cameraX + deltaX,
-            y: dragStartPos.current.cameraY + deltaY
+        let minX = Infinity, minY = Infinity;
+        let maxX = -Infinity, maxY = -Infinity;
+
+        nodes.forEach(node => {
+            const rect = node.getBoundingClientRect();
+
+            // ВАЖНО: Переводим координаты из экранных (Screen) в локальные (Local Canvas)
+            // Вычитаем viewport offset и текущий сдвиг камеры
+            const localLeft = rect.left - viewport.left - currentX;
+            const localTop = rect.top - viewport.top - currentY;
+
+            minX = Math.min(minX, localLeft);
+            minY = Math.min(minY, localTop);
+            maxX = Math.max(maxX, localLeft + rect.width);
+            maxY = Math.max(maxY, localTop + rect.height);
+        });
+
+        const contentWidth = maxX - minX;
+        const contentHeight = maxY - minY;
+        const margin = 300; // Отступ (насколько далеко можно увести схему)
+
+        // ЛОГИКА ГРАНИЦ:
+        // Мы хотим, чтобы контент мог уезжать, но не полностью.
+        // left: насколько далеко можно утянуть ВЛЕВО (отрицательное число).
+        // Это (Ширина контента - Ширина экрана) + Отступ.
+
+        // Пример: Контент 2000px, Экран 1000px.
+        // Можно утянуть влево на -(2000 - 1000 + 300) = -1300px.
+        // Можно утянуть вправо на (0 + 300) = 300px (если считаем от левого края).
+
+        // Но так как у нас `origin-center`, всё сложнее. Упростим:
+        // Просто берем крайние точки контента и разрешаем им доходить до края экрана.
+
+        setConstraints({
+            // Левая граница: Правый край контента (maxX) может дойти до Левого края экрана + margin
+            left: -(maxX - margin),
+
+            // Правая граница: Левый край контента (minX) может дойти до Правого края экрана - margin
+            right: (viewport.width - minX) - margin,
+
+            // Верхняя граница: Нижний край контента (maxY) до Верха экрана
+            top: -(maxY - margin),
+
+            // Нижняя граница: Верхний край контента (minY) до Низа экрана
+            bottom: (viewport.height - minY) - margin
         });
     };
 
-    const handlePointerUp = () => {
-        setIsDragging(false);
+    const handleWheel = (e: React.WheelEvent) => {
+        e.preventDefault();
+        if (e.ctrlKey || e.metaKey) {
+            const delta = -e.deltaY * 0.001;
+            setZoom(prev => Math.min(Math.max(prev + delta, 0.5), 2));
+        }
     };
+
+    useEffect(() => {
+        updateConstraints();
+        const interval = setInterval(updateConstraints, 1000);
+        window.addEventListener('resize', updateConstraints);
+        return () => {
+            window.removeEventListener('resize', updateConstraints);
+            clearInterval(interval);
+        };
+    }, []);
 
     return (
         <div
             ref={containerRef}
-            className={cn(
-                "w-full h-full bg-[#f5f5f5] dark:bg-background relative overflow-hidden touch-none",
-                isDragging ? "cursor-grabbing" : "cursor-grab"
-            )}
+            className="w-full h-full bg-[#f5f5f5] dark:bg-background relative overflow-hidden touch-none select-none cursor-grab active:cursor-grabbing"
             onWheel={handleWheel}
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
-            onPointerLeave={handlePointerUp}
+            // 2. MAGIC FIX: Запускаем драг на КОНТЕЙНЕРЕ
+            // Теперь неважно, где находится контент, мы хватаем "воздух" и тянем камеру
+            onPointerDown={(e) => {
+                // Игнорируем клики по самим нодам (пусть они обрабатывают свои события)
+                if ((e.target as HTMLElement).closest('.flow-node-entity')) return;
+                dragControls.start(e);
+            }}
         >
-            {/* Camera View */}
-            <div
+            <motion.div
                 ref={contentRef}
-                className="flex items-center justify-center origin-center absolute inset-0 w-full h-full pointer-events-none will-change-transform"
-                style={{
-                    transform: `translate(${cameraPosition.x}px, ${cameraPosition.y}px) scale(${zoom})`,
-                    transition: isDragging ? 'none' : 'transform 0.1s ease-out'
-                }}
+                className="absolute top-0 left-0 w-full h-full will-change-transform"
+
+                // Передаем контроль хуку
+                drag
+                dragControls={dragControls}
+                dragListener={false} // Отключаем встроенный лиснер, используем ручной onPointerDown выше
+
+                dragConstraints={constraints}
+                dragElastic={0.2}     // Резинка Apple-style
+                dragMomentum={true}   // Инерция
+
+                style={{ x, y, scale: zoom }}
             >
-                {/* Visual Grid */}
+                {/* Сетка - делаем её бесконечной визуально */}
                 <div
-                    className="absolute inset-[-5000px] opacity-[0.03] bg-repeat -z-10"
+                    className="absolute inset-[-10000px] opacity-[0.03] dark:opacity-[0.05] pointer-events-none"
                     style={{
                         backgroundImage: 'radial-gradient(circle, #ffffff 1px, transparent 1px)',
                         backgroundSize: '24px 24px'
                     }}
                 />
 
-                {/* Flow Content */}
-                <div className="relative pointer-events-auto">
+                {/* Рендерер нод */}
+                <div className="relative w-full h-full flex items-center justify-center">
+                    {/* Центрируем стартовую точку, если нужно, или просто рендерим */}
                     <FlowRenderer nodeId="root" />
                 </div>
+            </motion.div>
+
+            {/* Debug (можно удалить потом) */}
+            <div className="absolute top-2 left-2 text-xs text-green-500 dark:text-green-400 font-mono pointer-events-none bg-black/50 px-2 py-1 rounded">
+                Bounds: L{constraints.left.toFixed(0)} R{constraints.right.toFixed(0)} T{constraints.top.toFixed(0)} B{constraints.bottom.toFixed(0)}
             </div>
         </div>
     );

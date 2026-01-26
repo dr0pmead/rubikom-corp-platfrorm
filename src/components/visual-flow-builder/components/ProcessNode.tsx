@@ -83,7 +83,7 @@ export const ProcessNode = memo(({ node }: ProcessNodeProps) => {
 
     return (
         <div
-            className="relative z-10 group touch-none"
+            className="relative z-10 group touch-none flow-node-entity"
             style={{
                 opacity: isDragging ? 0.4 : 1,
                 transition: 'opacity 0.2s ease-out',
@@ -92,7 +92,13 @@ export const ProcessNode = memo(({ node }: ProcessNodeProps) => {
                 } : {})
             }}
         >
-            <div ref={setNodeRef} style={dragStyle} {...listeners} {...attributes}>
+            <div ref={setNodeRef} style={dragStyle} {...listeners} {...attributes}
+                onPointerDown={(e) => {
+                    // CRITICAL: Stop event from bubbling to Canvas drag handler
+                    // When dragging a node, the camera must FREEZE
+                    e.stopPropagation();
+                }}
+            >
                 <Card
                     className={cn(
                         "w-[280px] p-3 flex items-center gap-3 transition-all duration-200",

@@ -4,8 +4,17 @@ import React, { useRef, useState, useEffect } from 'react';
 import { motion, useMotionValue, useVelocity, useDragControls } from 'framer-motion';
 import { FlowRenderer } from '../engine/renderer';
 import { cn } from '@/lib/utils';
+import { useDragContext } from '../context/DragContext';
+import { useSwapContext } from '../context/SwapContext';
+import { useReorderOnDrop } from '../hooks/useReorderOnDrop';
 
 export const FlowCanvas = () => {
+    const { isDragging, draggedNodeId, dragOrigin } = useDragContext();
+    const { updateSwapPreview, clearSwapPreview } = useSwapContext();
+
+    // Apply reorder when drag ends
+    useReorderOnDrop();
+
     const containerRef = useRef<HTMLDivElement>(null);
     const contentRef = useRef<HTMLDivElement>(null);
     const [constraints, setConstraints] = useState({ left: -2000, right: 2000, top: -2000, bottom: 2000 });
@@ -97,6 +106,24 @@ export const FlowCanvas = () => {
             clearInterval(interval);
         };
     }, []);
+
+    // Swap preview: update on pointer move during canvas drag
+    useEffect(() => {
+        if (!isDragging || dragOrigin !== 'canvas' || !draggedNodeId) {
+            // clearSwapPreview should be handled by useReorderOnDrop or when drag truly ends
+            return;
+        }
+
+        const handlePointerMove = (e: PointerEvent) => {
+            updateSwapPreview(draggedNodeId, e.clientY);
+        };
+
+        window.addEventListener('pointermove', handlePointerMove);
+        return () => {
+            window.removeEventListener('pointermove', handlePointerMove);
+            clearSwapPreview();
+        };
+    }, [isDragging, dragOrigin, draggedNodeId, updateSwapPreview, clearSwapPreview]);
 
     return (
         <div

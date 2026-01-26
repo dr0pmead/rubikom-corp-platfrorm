@@ -1,193 +1,124 @@
-
-import React, { memo } from 'react';
-import { Card, Text, Icon } from '@gravity-ui/uikit';
+import React, { memo, useEffect } from 'react';
+import { motion } from 'framer-motion';
 import { FlowNode } from '../types';
-import {
-    Play,
-    Flag,
-    Gear,
-    Diamond,
-    ArrowRotateRight,
-    Xmark,
-    Sliders
-} from '@gravity-ui/icons';
-import { cn } from '@/lib/utils';
-import { useDraggable } from '@dnd-kit/core';
+import { useDraggable, useDroppable } from '@dnd-kit/core';
+import { NodeCard } from './NodeCard';
 import { useFlowStore } from '../store';
+import { useDragContext } from '../context/DragContext';
+import { useSwapContext } from '../context/SwapContext';
 
 interface ProcessNodeProps {
     node: FlowNode;
 }
 
-const iconMap: Record<string, any> = {
-    start: Play,
-    end: Flag,
-    action: Gear,
-    condition: Diamond,
-    loop: ArrowRotateRight
-};
-
-// Unified design system styling matching /login
-const nodeStyles: Record<string, {
-    card: string;
-    icon: string;
-    iconBg: string;
-}> = {
-    start: {
-        card: 'bg-surface',
-        icon: 'text-success',
-        iconBg: 'bg-success/10'
-    },
-    end: {
-        card: 'bg-surface',
-        icon: 'text-foreground/70',
-        iconBg: 'bg-surface-muted'
-    },
-    action: {
-        card: 'bg-surface',
-        icon: 'text-foreground/70',
-        iconBg: 'bg-surface-muted'
-    },
-    condition: {
-        card: 'bg-surface',
-        icon: 'text-warning',
-        iconBg: 'bg-warning/10'
-    },
-    loop: {
-        card: 'bg-surface',
-        icon: 'text-foreground/70',
-        iconBg: 'bg-surface-muted'
-    }
-};
-
+/**
+ * ProcessNode - Wrapper component that handles drag logic and animations
+ * Uses SwapContext for cascade swap animations
+ */
 export const ProcessNode = memo(({ node }: ProcessNodeProps) => {
-    const IconComponent = node.data.icon || iconMap[node.type] || Gear;
-    const style = nodeStyles[node.type] || nodeStyles['action'];
+    const clearIsNew = useFlowStore(s => s.clearIsNew);
+    const { isDragging: isGlobalDragging, draggedNodeId } = useDragContext();
+    const { getNodeOffset } = useSwapContext();
 
     // Disable dragging for start and end nodes
     const canDrag = node.type !== 'start' && node.type !== 'end';
 
-    const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
+    const { attributes, listeners, setNodeRef: setDragRef, isDragging } = useDraggable({
         id: node.id,
         disabled: !canDrag,
         data: {
             origin: 'canvas',
             type: node.type,
             title: node.data.title,
-            icon: node.data.icon
+            icon: node.data.icon,
+            nodeData: node
         }
     });
 
-    const dragStyle = isDragging ? { opacity: 0.3 } : undefined;
+    // Droppable для swap - можно бросить другую ноду на эту
+    const { setNodeRef: setDropRef, isOver } = useDroppable({
+        id: `node-drop-${node.id}`,
+        data: {
+            targetNodeId: node.id,
+            type: 'node-swap'
+        },
+        disabled: isDragging
+    });
+
+    // Объединяем refs
+    const setNodeRef = (el: HTMLElement | null) => {
+        setDragRef(el);
+        setDropRef(el);
+    };
+
     const isNew = node.data.isNew;
 
+    // Сбрасываем isNew после анимации появления
+    useEffect(() => {
+        if (isNew) {
+            const timer = setTimeout(() => {
+                clearIsNew(node.id);
+            }, 400);
+            return () => clearTimeout(timer);
+        }
+    }, [isNew, node.id, clearIsNew]);
+
+    // Локальный стейт для приземления
+    const [isLanding, setIsLanding] = React.useState(false);
+
+    useEffect(() => {
+        if (!isDragging && isLanding) {
+            const timer = setTimeout(() => setIsLanding(false), 550);
+            return () => clearTimeout(timer);
+        }
+        if (isDragging) {
+            setIsLanding(true);
+        }
+    }, [isDragging]);
+
+    // Реальная нода скрыта, если её тащат ИЛИ она "садится"
+    const isHidden = isDragging || isLanding;
+
+    // CASCADE SWAP: Получаем offset из SwapContext
+    // Все ноды между source и target получат смещение
+    const swapOffset = isGlobalDragging && draggedNodeId !== node.id
+        ? getNodeOffset(node.id)
+        : 0;
+
     return (
-        <div
-            className="relative z-10 group touch-none flow-node-entity"
-            style={{
-                opacity: isDragging ? 0.4 : 1,
-                transition: 'opacity 0.2s ease-out',
-                ...(isNew ? {
-                    animation: 'nodeAppear 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)'
-                } : {})
+        <motion.div
+            layoutId={node.id}
+            layout
+            initial={isNew ? { scale: 0.8, opacity: 0 } : false}
+            animate={{
+                scale: 1,
+                opacity: 1,
+                y: swapOffset // Cascade swap animation from context
             }}
+            exit={{ scale: 0.8, opacity: 0 }}
+            transition={{
+                type: "spring",
+                stiffness: 500,
+                damping: 30,
+                y: { type: "spring", stiffness: 400, damping: 25 } // Faster for swap
+            }}
+            className="relative z-10 group touch-none flow-node-entity"
+            data-node-id={node.id}
         >
-            <div ref={setNodeRef} style={dragStyle} {...listeners} {...attributes}
-                onPointerDown={(e) => {
-                    // CRITICAL: Stop event from bubbling to Canvas drag handler
-                    // When dragging a node, the camera must FREEZE
-                    e.stopPropagation();
-                }}
+            <div
+                ref={setNodeRef}
+                {...listeners}
+                {...attributes}
+                className="relative"
             >
-                <Card
-                    className={cn(
-                        "w-[280px] p-3 flex items-center gap-3 transition-all duration-200",
-                        style.card,
-                        "rounded-[12px]",
-                        "menu-item-hover",
-                        canDrag ? "cursor-grab active:cursor-grabbing" : "cursor-default"
-                    )}
-                    size='l'
-                    view="flat"
-                    style={{
-                        boxShadow: '0 4px 16px 0 rgb(0 0 0 / 0.08)'
-                    }}
-                >
-                    {/* Drag Handle Icon (Left) - Only for draggable nodes */}
-                    {canDrag && (
-                        <div className="flex-shrink-0 text-foreground/40 cursor-grab">
-                            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-                                <circle cx="5" cy="4" r="1.5" />
-                                <circle cx="11" cy="4" r="1.5" />
-                                <circle cx="5" cy="8" r="1.5" />
-                                <circle cx="11" cy="8" r="1.5" />
-                                <circle cx="5" cy="12" r="1.5" />
-                                <circle cx="11" cy="12" r="1.5" />
-                            </svg>
-                        </div>
-                    )}
-
-                    {/* Icon Container */}
-                    <div className={cn(
-                        "w-7 h-7 rounded-[8px] flex items-center justify-center flex-shrink-0 transition-colors",
-                        style.iconBg
-                    )}>
-                        <Icon data={IconComponent} size={16} className={style.icon} />
-                    </div>
-
-                    {/* Title */}
-                    <div className="flex-1 min-w-0">
-                        <Text
-                            variant="subheader-1"
-                            className="text-foreground font-semibold truncate text-[13px]"
-                        >
-                            {node.data.title}
-                        </Text>
-                    </div>
-
-                    {/* Action Buttons (Right) - Only for draggable nodes */}
-                    {canDrag && (
-                        <div className="flex items-center gap-0.5 flex-shrink-0">
-                            {/* Settings Button */}
-                            <button
-                                className={cn(
-                                    "p-1.5 rounded-[8px] menu-item-hover",
-                                    "text-foreground/50 hover:text-foreground/90",
-                                    "transition-colors cursor-pointer"
-                                )}
-                                onPointerDown={(e) => e.stopPropagation()}
-                                onClick={(e) => {
-                                    e.stopPropagation();
-                                    console.log('Settings', node.id);
-                                }}
-                            >
-                                <Icon data={Sliders} size={14} />
-                            </button>
-
-                            {/* Delete Button */}
-                            <button
-                                className="group/delete p-1 rounded-[8px] transition-colors cursor-pointer"
-                                onPointerDown={(e) => e.stopPropagation()}
-                                onClick={(e) => {
-                                    e.stopPropagation();
-                                    useFlowStore.getState().removeNode(node.id);
-                                }}
-                            >
-                                <Icon
-                                    data={Xmark}
-                                    size={14}
-                                    className="text-foreground/40 group-hover/delete:text-destructive transition-colors"
-                                />
-                            </button>
-                        </div>
-                    )}
-
-                    {/* Status Indicator - Subtle accent */}
-                    {node.data.status === 'running' && (
-                        <div className="absolute right-2 top-2 w-2 h-2 rounded-full bg-brand-red animate-pulse" />
-                    )}
-                </Card>
+                <NodeCard
+                    node={node}
+                    canDrag={canDrag}
+                    isPlaceholder={isHidden}
+                />
             </div>
-        </div>
+        </motion.div>
     );
 });
+
+ProcessNode.displayName = 'ProcessNode';

@@ -12,7 +12,8 @@ import {
     Calendar,
     Persons,
     Database,
-    Globe
+    Globe,
+    LayoutList
 } from '@gravity-ui/icons';
 import { useDraggable } from '@dnd-kit/core';
 import { cn } from '@/lib/utils';

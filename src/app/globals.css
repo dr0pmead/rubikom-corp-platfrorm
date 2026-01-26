@@ -194,8 +194,8 @@
 
     /* 4. Selection & Internal */
     --g-color-private-brand-500: #E6555A !important;
-    --g-color-base-selection: rgba(230, 85, 90, 0.4) !important;
-    --g-color-base-selection-hover: rgba(230, 85, 90, 0.5) !important;
+    --g-color-base-selection: rgba(230, 85, 90, 0.08) !important;
+    --g-color-base-selection-hover: rgba(230, 85, 90, 0.12) !important;
 
     /* 5. Text Contrast (Force White) */
     --g-color-text-contrast: #FFFFFF !important;
@@ -281,6 +281,39 @@
 
   html {
     scrollbar-gutter: stable;
+  }
+
+  /* --- GRAVITY TABLE STICKY OVERRIDES --- */
+  /* Force sticky columns to match the container background (Surface) */
+  .g-table__cell_sticky_end,
+  .g-table__cell_sticky_start {
+    background-color: var(--color-surface) !important;
+    transition: none !important;
+    /* Remove transition to prevent "lag" sync issues */
+  }
+
+  /* UNIFIED HOVER for .clean-table */
+  /* Scope to BODY only to avoid header hover */
+  .clean-table .g-table__body .g-table__row:hover>.g-table__cell {
+    background-color: var(--surface-hover) !important;
+  }
+
+
+
+  /* Ensure header sticky cells don't get messed up */
+  .clean-table .g-table__head .g-table__cell_sticky_end,
+  .clean-table .g-table__head .g-table__cell_sticky_start {
+    background-color: var(--color-surface) !important;
+  }
+
+  /* Redefine surface-hover for consistent subtle look */
+  .dark {
+    --surface-hover: rgba(255, 255, 255, 0.04);
+    /* Single source of truth for hover */
+  }
+
+  .light {
+    --surface-hover: rgba(0, 0, 0, 0.03);
   }
 }
 

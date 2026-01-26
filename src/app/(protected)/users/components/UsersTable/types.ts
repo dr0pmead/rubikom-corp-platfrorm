@@ -10,6 +10,16 @@ export interface UserListItem {
   email: string;
   isBlocked: boolean;
   isActive: boolean;
+  // Enhanced fields
+  phone?: string | null;
+  position?: string | null;
+  department?: string | null;
+  birthDate?: string | null;
+  hireDate?: string | null;
+  gender?: string | null;
+  iin?: string | null;
+  organization?: string | null;
+  division?: string | null;
 }
 
 export interface UsersListResponse {

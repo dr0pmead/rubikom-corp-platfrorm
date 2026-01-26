@@ -1,7 +1,7 @@
 
 import { IconData } from '@gravity-ui/uikit';
 
-export type NodeType = 'start' | 'end' | 'action' | 'condition' | 'loop';
+export type NodeType = 'start' | 'end' | 'action' | 'condition' | 'loop' | 'group';
 
 export interface FlowNode {
     id: string;
@@ -11,6 +11,8 @@ export interface FlowNode {
         description?: string;
         icon?: any; // Gravity UI Icon
         status?: 'idle' | 'running' | 'success' | 'error';
+        isNew?: boolean; // For entry animation
+        isCollapsed?: boolean; // For group nodes - collapsed state
         [key: string]: any;
     };
 
@@ -18,12 +20,9 @@ export interface FlowNode {
     next?: string; // ID of the next node
 
     // Branching/Nesting logic
-    // For 'condition', we might have multiple output paths (branches)
     branches?: FlowBranch[];
-    // For 'loop' or 'group', we might have children (nested flow)
-    children?: string[]; // IDs of start nodes of children sequences? Or just child flows?
-    // Let's stick to "branches" for conditions. Loops might wrap a sequence.
-    // For simplicity MVP: Linear flow + Branches.
+    // For 'group' nodes - contains child node IDs in order
+    children?: string[];
 }
 
 export interface FlowBranch {

@@ -13,7 +13,13 @@ const initialNodes: Record<string, FlowNode> = {
     'step-1': {
         id: 'step-1',
         type: 'action',
-        data: { title: 'Prepare Document', description: 'Validate fields' },
+        data: { title: 'Validate Model', description: 'Check required fields' },
+        next: 'step-2'
+    },
+    'step-2': {
+        id: 'step-2',
+        type: 'action',
+        data: { title: 'Process Data', description: 'Run transformations' },
         next: 'end'
     },
     'end': {
@@ -26,10 +32,16 @@ const initialNodes: Record<string, FlowNode> = {
 interface VisualFlowStore extends FlowState {
     getNode: (id: string) => FlowNode | undefined;
     addNode: (parentId: string, type: NodeType, position?: 'next' | 'branch', branchId?: string) => void;
-    // insertion logic: insert 'newNode' AFTER 'afterNodeId'
     insertNodeAfter: (afterNodeId: string, newNode: FlowNode) => void;
     removeNode: (id: string) => void;
     moveNode: (nodeId: string, afterNodeId: string) => void;
+    clearIsNew: (nodeId: string) => void;
+    // Reorder function - moves node to different position in linked list
+    reorderNode: (nodeId: string, targetIndex: number) => void;
+    // Group functions
+    toggleGroupCollapse: (groupId: string) => void;
+    addToGroup: (nodeId: string, groupId: string) => void;
+    createGroupFromNodes: (nodeIds: string[]) => void;
 }
 
 export const useFlowStore = create<VisualFlowStore>((set, get) => ({
@@ -111,5 +123,161 @@ export const useFlowStore = create<VisualFlowStore>((set, get) => ({
     addNode: (parentId, type, position, branchId) => {
         // Basic impl for now
         console.log('Add node', parentId, type);
+    },
+
+    clearIsNew: (nodeId) => {
+        set((state) => {
+            const node = state.nodes[nodeId];
+            if (!node || !node.data.isNew) return state;
+
+            return {
+                nodes: {
+                    ...state.nodes,
+                    [nodeId]: {
+                        ...node,
+                        data: { ...node.data, isNew: false }
+                    }
+                }
+            };
+        });
+    },
+
+    reorderNode: (nodeId, targetIndex) => {
+        set((state) => {
+            const { nodes, rootId } = state;
+
+            // Get current order
+            const orderedIds: string[] = [];
+            let currentId: string | undefined = rootId;
+            while (currentId && nodes[currentId]) {
+                orderedIds.push(currentId);
+                currentId = nodes[currentId].next;
+            }
+
+            const sourceIndex = orderedIds.indexOf(nodeId);
+            if (sourceIndex === -1 || sourceIndex === targetIndex) {
+                return state;
+            }
+
+            // Reorder array
+            const newOrder = [...orderedIds];
+            newOrder.splice(sourceIndex, 1);
+            newOrder.splice(targetIndex, 0, nodeId);
+
+            // Rebuild linked list
+            const newNodes = { ...nodes };
+            for (let i = 0; i < newOrder.length; i++) {
+                const id = newOrder[i];
+                const nextId = i < newOrder.length - 1 ? newOrder[i + 1] : undefined;
+                newNodes[id] = { ...newNodes[id], next: nextId };
+            }
+
+            console.log('STORE: reorderNode', nodeId, 'from', sourceIndex, 'to', targetIndex);
+            return { nodes: newNodes };
+        });
+    },
+
+    toggleGroupCollapse: (groupId) => {
+        set((state) => {
+            const group = state.nodes[groupId];
+            if (!group || group.type !== 'group') return state;
+
+            return {
+                nodes: {
+                    ...state.nodes,
+                    [groupId]: {
+                        ...group,
+                        data: { ...group.data, isCollapsed: !group.data.isCollapsed }
+                    }
+                }
+            };
+        });
+    },
+
+    addToGroup: (nodeId, groupId) => {
+        set((state) => {
+            const nodes = { ...state.nodes };
+            const group = nodes[groupId];
+            const nodeToAdd = nodes[nodeId];
+
+            if (!group || group.type !== 'group' || !nodeToAdd) {
+                console.error('addToGroup: invalid group or node');
+                return state;
+            }
+
+            // Remove node from main flow (find parent and update its next)
+            const parentKey = Object.keys(nodes).find(key => nodes[key].next === nodeId);
+            if (parentKey) {
+                nodes[parentKey] = {
+                    ...nodes[parentKey],
+                    next: nodeToAdd.next // Skip the node being moved
+                };
+            }
+
+            // Clear node's next (it's now inside group)
+            nodes[nodeId] = { ...nodeToAdd, next: undefined };
+
+            // Add to group's children
+            const currentChildren = group.children || [];
+            nodes[groupId] = {
+                ...group,
+                children: [...currentChildren, nodeId]
+            };
+
+            console.log('STORE: addToGroup', nodeId, 'to', groupId);
+            return { nodes };
+        });
+    },
+
+    createGroupFromNodes: (nodeIds) => {
+        if (nodeIds.length === 0) return;
+
+        set((state) => {
+            const nodes = { ...state.nodes };
+            const groupId = crypto.randomUUID();
+
+            // Find where first node is in the flow
+            const firstNodeId = nodeIds[0];
+            const firstNode = nodes[firstNodeId];
+            if (!firstNode) return state;
+
+            // Find parent of first node
+            const parentKey = Object.keys(nodes).find(key => nodes[key].next === firstNodeId);
+
+            // Find last node's next (to connect group)
+            const lastNodeId = nodeIds[nodeIds.length - 1];
+            const lastNode = nodes[lastNodeId];
+            const nextAfterGroup = lastNode?.next;
+
+            // Create group node
+            nodes[groupId] = {
+                id: groupId,
+                type: 'group',
+                data: {
+                    title: 'Блок действий',
+                    isNew: true,
+                    isCollapsed: false
+                },
+                next: nextAfterGroup,
+                children: nodeIds
+            };
+
+            // Update parent to point to group
+            if (parentKey) {
+                nodes[parentKey] = { ...nodes[parentKey], next: groupId };
+            }
+
+            // Clear next pointers of grouped nodes (except internal links)
+            nodeIds.forEach((id, index) => {
+                if (index === nodeIds.length - 1) {
+                    // Last node - clear next
+                    nodes[id] = { ...nodes[id], next: undefined };
+                }
+                // Internal nodes keep their next if pointing to another grouped node
+            });
+
+            console.log('STORE: createGroupFromNodes', nodeIds, 'new group:', groupId);
+            return { nodes };
+        });
     }
 }));

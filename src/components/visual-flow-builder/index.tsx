@@ -1,110 +1,170 @@
 'use client';
 
-import React from 'react';
+import React, { useState, useMemo, useRef, useCallback } from 'react';
 import {
     DndContext,
-    DragOverlay,
+    PointerSensor,
     useSensor,
     useSensors,
-    MouseSensor,
     TouchSensor,
-    pointerWithin
+    pointerWithin,
 } from '@dnd-kit/core';
 import { CollapsibleSidebar } from './components/CollapsibleSidebar';
 import { FlowCanvas } from './components/FlowCanvas';
-import { Card, Text, Icon } from '@gravity-ui/uikit';
 import { useFlowStore } from './store';
-import { ProcessNode } from './components/ProcessNode';
-import { DragPhysics } from './components/DragPhysics';
+import { NodeCard } from './components/NodeCard';
+import { PhysicsOverlayWrapper } from './components/PhysicsOverlayWrapper';
+import { DragContextProvider } from './context/DragContext';
+import { SwapProvider } from './context/SwapContext';
 
 export const VisualFlowBuilder = () => {
     const insertNodeAfter = useFlowStore(s => s.insertNodeAfter);
-    const moveNode = useFlowStore(s => s.moveNode);
+
+    // Стейты
     const [activeDragItem, setActiveDragItem] = React.useState<any>(null);
     const [pointerPosition, setPointerPosition] = React.useState<{ x: number; y: number } | null>(null);
+    const [isDropping, setIsDropping] = React.useState(false);
+    // Позиция для возврата (сохраняем при dragStart)
+    const [returnPosition, setReturnPosition] = React.useState<{ x: number; y: number } | null>(null);
+    // Флаг что летим домой (void drop)
+    const [isReturning, setIsReturning] = React.useState(false);
+    // ID ноды для динамического отслеживания позиции при return
+    const [returnNodeId, setReturnNodeId] = React.useState<string | null>(null);
+    // Смещение курсора от левого-верхнего угла ноды
+    const [dragOffset, setDragOffset] = React.useState<{ x: number; y: number }>({ x: 0, y: 0 });
 
-    // Track pointer movement globally when dragging
+    // Следим за курсором для физики (НО НЕ когда возвращаемся!)
     React.useEffect(() => {
-        if (!activeDragItem) {
-            setPointerPosition(null);
+        if (!activeDragItem || isReturning) {
+            // Не сбрасываем position при return - нужна для расчета финальной позиции
+            if (!activeDragItem) {
+                setPointerPosition(null);
+            }
             return;
         }
-
         const handlePointerMove = (e: PointerEvent) => {
             setPointerPosition({ x: e.clientX, y: e.clientY });
         };
-
         window.addEventListener('pointermove', handlePointerMove);
         return () => window.removeEventListener('pointermove', handlePointerMove);
-    }, [activeDragItem]);
+    }, [activeDragItem, isReturning]);
 
-    // Activation constraints to avoid accidental drags
     const sensors = useSensors(
-        useSensor(MouseSensor, {
-            activationConstraint: { distance: 10 },
-        }),
-        useSensor(TouchSensor, {
-            activationConstraint: { delay: 100, tolerance: 5 },
-        })
+        useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
+        useSensor(TouchSensor, { activationConstraint: { delay: 100, tolerance: 5 } })
     );
 
+
     const handleDragStart = (event: any) => {
-        console.log('🎯 DragStart', event.active.data.current);
+        console.log('🚀 DragStart:', event.active.data.current);
+        setIsDropping(false);
+        setIsReturning(false);
         setActiveDragItem(event.active.data.current);
+
+        // КАСТОМНАЯ АНИМАЦИЯ ВОЗВРАТА: Сохраняем позицию ноды и offset курсора
+        const origin = event.active.data.current?.origin;
+        if (origin === 'canvas') {
+            // Сохраняем ID ноды для динамического отслеживания при camera movement
+            setReturnNodeId(event.active.id);
+
+            const nodeElement = document.querySelector(`[data-node-id="${event.active.id}"]`);
+            if (nodeElement) {
+                const rect = nodeElement.getBoundingClientRect();
+                setReturnPosition({ x: rect.left, y: rect.top });
+
+                // Вычисляем offset курсора от левого-верхнего угла ноды
+                const pointerX = event.activatorEvent?.clientX ?? rect.left + rect.width / 2;
+                const pointerY = event.activatorEvent?.clientY ?? rect.top + rect.height / 2;
+                const offsetX = pointerX - rect.left;
+                const offsetY = pointerY - rect.top;
+                setDragOffset({ x: offsetX, y: offsetY });
+
+                console.log('📍 Saved return position:', { x: rect.left, y: rect.top }, 'offset:', { offsetX, offsetY });
+            }
+        } else {
+            setReturnNodeId(null);
+            setDragOffset({ x: 160, y: 30 }); // Для sidebar - просто центрируем
+        }
     };
 
     const handleDragEnd = (event: any) => {
         const { active, over } = event;
-        console.log('🎯 DragEnd');
-        setActiveDragItem(null);
-        setPointerPosition(null);
+        const origin = active.data.current?.origin;
 
-        console.log('DragEnd Info:', { active, over });
+        console.log('🎯 DragEnd:', { origin, hasOver: !!over, activeId: active.id, overId: over?.id });
 
+        // --- СЦЕНАРИЙ 1: Бросили в пустоту ---
         if (!over) {
-            console.log('Dropped in void - NO OVER DETECTED');
+            console.log('Void drop, origin:', origin);
+            // Если это был канвас - летим назад плавно (КАСТОМНАЯ АНИМАЦИЯ)
+            if (origin === 'canvas') {
+                setIsReturning(true); // Включаем анимацию возврата
+                setTimeout(() => {
+                    setActiveDragItem(null);
+                    setPointerPosition(null);
+                    setIsReturning(false);
+                    setReturnPosition(null);
+                    setReturnNodeId(null);
+                }, 500); // Длительность анимации возврата
+            } else {
+                // Если из меню в пустоту - просто исчезаем
+                setActiveDragItem(null);
+                setPointerPosition(null);
+            }
             return;
         }
 
-        // Extract Data
-        const origin = active.data.current?.origin;
-        const targetData = over.data.current;
-        console.log('Drop Logic:', { origin, targetData });
+        // --- СЦЕНАРИЙ 2: Дроп из МЕНЮ (Sidebar) ---
+        if (origin === 'sidebar') {
+            console.log('Sidebar drop');
+            const newNodeType = active.data.current?.type;
 
-        // 1. Sidebar -> InsertZone
-        if (origin === 'sidebar' && targetData?.afterNodeId) {
-            const afterNodeId = targetData.afterNodeId;
-            const type = active.data.current.type;
-            const title = active.data.current.title;
+            // InsertZone имеет ID "insert-zone-{nodeId}", нужно извлечь nodeId
+            const overId = String(over.id);
+            const afterNodeId = overId.startsWith('insert-zone-')
+                ? overId.replace('insert-zone-', '')
+                : overId;
 
-            console.log('Creating NEW node after:', afterNodeId);
+            if (newNodeType && afterNodeId) {
+                const newNode = {
+                    id: crypto.randomUUID(),
+                    type: newNodeType,
+                    data: {
+                        title: active.data.current?.title || 'New Node',
+                        description: 'Configure this action',
+                        isNew: true, // Включаем анимацию появления в ProcessNode
+                        icon: active.data.current?.icon
+                    }
+                };
+                insertNodeAfter(afterNodeId, newNode);
 
-            // Use simple ID generation for client-side demo
-            const id = `node-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
-
-            insertNodeAfter(afterNodeId, {
-                id,
-                type,
-                data: {
-                    title,
-                    description: 'New Item',
-                    icon: active.data.current.icon
-                }
-            });
-        }
-        // 2. Canvas Node -> InsertZone (Move/Reorder)
-        else if (origin === 'canvas' && targetData?.afterNodeId) {
-            console.log('Moving EXISTING node:', active.id, 'after', targetData.afterNodeId);
-
-            if (active.id !== targetData.afterNodeId) {
-                moveNode(active.id, targetData.afterNodeId);
-            } else {
-                console.log('Skipped move (target is self)');
+                // МГНОВЕННО убираем оверлей. Нода уже там.
+                setActiveDragItem(null);
+                setPointerPosition(null);
             }
-        } else {
-            console.log('Unnamed drop condition reached');
+            return;
+        }
+
+        // --- СЦЕНАРИЙ 3: Дроп канвас ноды ---
+        // Swap логика обрабатывается через useReorderOnDrop hook
+        if (origin === 'canvas') {
+            console.log('Canvas drag ended - swap handled by useReorderOnDrop');
+            setIsDropping(true);
+
+            setTimeout(() => {
+                setActiveDragItem(null);
+                setPointerPosition(null);
+                setIsDropping(false);
+            }, 350);
         }
     };
+
+    // Контекст для передачи состояния drag во все дочерние компоненты
+    const dragContextValue = useMemo(() => ({
+        isDragging: !!activeDragItem,
+        draggedNodeId: activeDragItem?.nodeData?.id || null,
+        dragOrigin: activeDragItem?.origin || null
+    }), [activeDragItem]);
 
     return (
         <DndContext
@@ -113,58 +173,55 @@ export const VisualFlowBuilder = () => {
             onDragStart={handleDragStart}
             onDragEnd={handleDragEnd}
         >
-            <div className="w-full h-screen bg-[#f5f5f5] dark:bg-background text-zinc-900 dark:text-zinc-100 overflow-hidden font-sans relative">
+            <DragContextProvider value={dragContextValue}>
+                <SwapProvider>
+                    <div className="w-full h-screen bg-[#f5f5f5] dark:bg-background text-zinc-900 dark:text-zinc-100 overflow-hidden font-sans relative">
+                        <div className="absolute inset-0 z-0">
+                            <FlowCanvas />
+                        </div>
 
-                {/* Main Canvas Area */}
-                <div className="absolute inset-0 z-0">
-                    <FlowCanvas />
-                </div>
+                        <div className="absolute right-6 top-6 bottom-6 z-20 flex flex-col pointer-events-none">
+                            <CollapsibleSidebar />
+                        </div>
 
-                {/* Right Floating Collapsible Sidebar */}
-                <div className="absolute right-6 top-6 bottom-6 z-20 flex flex-col pointer-events-none">
-                    <CollapsibleSidebar />
-                </div>
-
-                {/* Drag Overlay - Beautiful ghost preview with physics */}
-                <DragOverlay dropAnimation={null}>
-                    {activeDragItem && activeDragItem.title ? (
-                        <DragPhysics isActive={!!activeDragItem}>
-                            <div style={{ opacity: 0.9 }}>
-                                <Card
-                                    className="w-[280px] p-3 bg-surface rounded-[12px] flex items-center gap-3"
-                                    view="flat"
-                                    style={{
-                                        boxShadow: '0 8px 32px 0 rgb(0 0 0 / 0.16)',
-                                        transform: 'rotate(-2deg)',
-                                        cursor: 'grabbing',
-                                        transition: 'transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1)'
-                                    }}
+                        {/* КАСТОМНЫЙ OVERLAY - полностью под нашим контролем */}
+                        {/* Показываем пока есть activeDragItem (во время drag И во время return animation) */}
+                        {activeDragItem && (
+                            <div
+                                className="fixed z-50 pointer-events-none"
+                                style={{
+                                    // Позиционируем так, чтобы нода была точно там где она визуально находится
+                                    // Курсор - offset = левый верхний угол ноды
+                                    left: (pointerPosition?.x ?? 0) - dragOffset.x,
+                                    top: (pointerPosition?.y ?? 0) - dragOffset.y,
+                                }}
+                            >
+                                <PhysicsOverlayWrapper
+                                    isDropping={isDropping}
+                                    pointerX={pointerPosition?.x || 0}
+                                    isReturning={isReturning}
+                                    returnPosition={returnPosition}
+                                    returnNodeId={returnNodeId}
                                 >
-                                    {/* Drag handle dots */}
-                                    <div className="flex-shrink-0 text-foreground/40">
-                                        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-                                            <circle cx="5" cy="4" r="1.5" />
-                                            <circle cx="11" cy="4" r="1.5" />
-                                            <circle cx="5" cy="8" r="1.5" />
-                                            <circle cx="11" cy="8" r="1.5" />
-                                            <circle cx="5" cy="12" r="1.5" />
-                                            <circle cx="11" cy="12" r="1.5" />
-                                        </svg>
-                                    </div>
-
-                                    {/* Icon */}
-                                    <div className="w-7 h-7 rounded-[8px] bg-surface-muted flex items-center justify-center">
-                                        {activeDragItem.icon && <Icon data={activeDragItem.icon} size={16} className="text-foreground/70" />}
-                                    </div>
-
-                                    {/* Title */}
-                                    <Text className="text-foreground font-semibold text-[13px] flex-1">{activeDragItem.title}</Text>
-                                </Card>
+                                    <NodeCard
+                                        node={activeDragItem.nodeData || {
+                                            id: 'temp',
+                                            type: activeDragItem.type || 'action',
+                                            data: {
+                                                title: activeDragItem.title,
+                                                icon: activeDragItem.icon,
+                                                description: activeDragItem.description
+                                            }
+                                        }}
+                                        canDrag={true}
+                                        isOverlay={true}
+                                    />
+                                </PhysicsOverlayWrapper>
                             </div>
-                        </DragPhysics>
-                    ) : null}
-                </DragOverlay>
-            </div>
-        </DndContext>
+                        )}
+                    </div>
+                </SwapProvider>
+            </DragContextProvider>
+        </DndContext >
     );
 };

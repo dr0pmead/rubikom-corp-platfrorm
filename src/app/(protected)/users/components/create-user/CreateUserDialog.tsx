@@ -1,22 +1,49 @@
 "use client";
 
-import * as DialogPrimitive from "@radix-ui/react-dialog";
 import React, { useEffect, useMemo, useState } from "react";
-import { Button, Select, TextInput } from "@gravity-ui/uikit";
-import { Check, RefreshCw, X } from "lucide-react";
+// Strict Gravity UI imports
+import { TextInput, Select, Button, Icon, Text } from "@gravity-ui/uikit";
+import { Label } from "@/components/ui/label"; // Keep Label for now as it's a simple text wrapper, or move to Gravity Text
+import { ArrowRotateRight, ArrowUpFromLine, File as FileIcon, TrashBin, Person, Briefcase, LayoutList, FileText, Check, Xmark } from "@gravity-ui/icons";
+import { UploadCloud } from "lucide-react";
 import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { MotionDialog, MotionDialogContent, MotionDialogHeader, MotionDialogTitle } from "@/components/ui/motion-dialog";
-import { createUser, getAllRoles, type CreateUserRequest, type RoleItem } from "@/lib/users/api";
+import { MotionDialog, MotionDialogContent, MotionDialogDescription, MotionDialogHeader, MotionDialogTitle } from "@/components/ui/motion-dialog";
+import { createUser, type CreateUserRequest } from "@/lib/users/api";
+import { upsertHrProfile, type UpsertHrProfileRequest } from "@/lib/hr/api";
+import { listOrgNodes, type OrgNodeListItem } from "@/lib/organization/api";
+import { uploadHrFile, addEmployeeDocument } from "@/lib/hr/api";
 import type { UserListItem } from "../UsersTable/types";
+import { cn } from "@/lib/utils";
 
-type CreateTab = "account" | "hr" | "org";
+type CreateTab = "account" | "hr" | "org" | "docs";
 
+// --- Helpers ---
 function isIsoDate(value: string): boolean {
+  if (!value) return false;
   const v = value.trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
   const dt = new Date(`${v}T00:00:00Z`);
   return !Number.isNaN(dt.getTime());
+}
+
+const sanitizeLogin = (value: string) => value.replace(/[^a-zA-Z0-9._-]/g, "").slice(0, 64);
+
+// Strict Phone Mask: +7 (777) 777-77-77
+function formatPhone(value: string): string {
+  let digits = value.replace(/\D/g, "");
+  if (digits.startsWith("7")) digits = digits.substring(1);
+  if (digits.startsWith("8")) digits = digits.substring(1);
+
+  digits = digits.substring(0, 10);
+
+  let res = "+7";
+  if (digits.length > 0) res += " (" + digits.substring(0, 3);
+  if (digits.length > 3) res += ") " + digits.substring(3, 6);
+  if (digits.length > 6) res += "-" + digits.substring(6, 8);
+  if (digits.length > 8) res += "-" + digits.substring(8, 10);
+
+  return res;
 }
 
 function generatePassword12(): string {
@@ -26,56 +53,68 @@ function generatePassword12(): string {
   const symbols = "!@#$%^&*()-_=+[]{}:,.?";
 
   const pick = (s: string) => s[Math.floor(Math.random() * s.length)];
-
   const out: string[] = [pick(upper), pick(lower), pick(digits), pick(symbols)];
-  const all = upper + lower + digits + symbols;
-  while (out.length < 12) out.push(pick(all));
-
-  for (let i = out.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-
-  return out.join("");
-}
-
-function validatePassword(password: string) {
-  const v = password;
-  return {
-    minLen: v.length >= 12,
-    upper: /[A-Z]/.test(v),
-    lower: /[a-z]/.test(v),
-    digit: /[0-9]/.test(v),
-    symbol: /[^a-zA-Z0-9]/.test(v),
-  };
-}
-
-function ruleRow(ok: boolean, text: string) {
-  return (
-    <div className={`flex items-center gap-2 text-[12px] ${ok ? "text-emerald-500" : "text-rose-500"}`}>
-      <span
-        className={`inline-flex h-4 w-4 items-center justify-center rounded-full border ${
-          ok ? "border-emerald-500/50 bg-emerald-500/10" : "border-rose-500/50 bg-rose-500/10"
-        }`}
-      >
-        {ok ? <Check className="h-3 w-3" /> : <X className="h-3 w-3" />}
-      </span>
-      <span className="leading-4">{text}</span>
-    </div>
-  );
+  return out.concat(Array.from({ length: 8 }).map(() => pick(upper + lower + digits + symbols))).sort(() => Math.random() - 0.5).join("");
 }
 
 function isValidLogin(value: string): boolean {
   const v = value.trim();
-  if (v.length < 3 || v.length > 64) return false;
-  return /^[a-zA-Z0-9._-]+$/.test(v);
+  return v.length >= 3 && v.length <= 64 && /^[a-zA-Z0-9._-]+$/.test(v);
 }
 
 function isValidEmail(value: string): boolean {
-  const v = value.trim();
-  if (!v) return false;
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 }
+
+// --- Options ---
+const genderOptions = [
+  { value: "Male", content: "Мужской" },
+  { value: "Female", content: "Женский" },
+];
+
+const statusOptions = [
+  { value: "Active", content: "Активен" },
+  { value: "Probation", content: "Испытательный срок" },
+  { value: "MaternityLeave", content: "Декретный отпуск" },
+  { value: "Fired", content: "Уволен" },
+];
+
+const documentTypeOptions = [
+  { value: "IdentityCard_KZ", content: "Удостоверение личности" },
+  { value: "Passport_KZ", content: "Паспорт" },
+  { value: "DriverLicense", content: "Водительское удостоверение" },
+  { value: "Diploma", content: "Диплом" },
+  { value: "MilitaryID", content: "Военный билет" },
+  { value: "Other", content: "Другое" },
+];
+
+// Mock Dictionaries
+const cities = [
+  { value: "Almaty", content: "Алматы" },
+  { value: "Astana", content: "Астана" },
+  { value: "Shymkent", content: "Шымкент" },
+];
+
+const countries = [
+  { value: "KZ", content: "Казахстан" },
+  { value: "RU", content: "Россия" },
+];
+
+const positionsList = [
+  { value: "Developer", content: "Разработчик" },
+  { value: "Manager", content: "Менеджер" },
+  { value: "Accountant", content: "Бухгалтер" },
+  { value: "HR", content: "HR Специалист" },
+  { value: "Director", content: "Директор" },
+];
+
+interface StagedDoc {
+  id: string;
+  file: File;
+  type: string;
+}
+
+// --- Component ---
 
 export function CreateUserDialog({
   open,
@@ -88,376 +127,386 @@ export function CreateUserDialog({
 }) {
   const [tab, setTab] = useState<CreateTab>("account");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [loadingText, setLoadingText] = useState("");
 
-  // Account
+  // Account State
   const [lastName, setLastName] = useState("");
   const [firstName, setFirstName] = useState("");
   const [middleName, setMiddleName] = useState("");
   const [login, setLogin] = useState("");
   const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
+  const [phone, setPhone] = useState("+7 ");
   const [password, setPassword] = useState("");
-  const [passwordRepeat, setPasswordRepeat] = useState("");
-  const [roleCode, setRoleCode] = useState<string[]>([]);
 
-  // HR (mandatory for staff)
+  // HR State
   const [iin, setIin] = useState("");
   const [birthDate, setBirthDate] = useState("");
   const [hireDate, setHireDate] = useState("");
+  const [gender, setGender] = useState("");
+  const [status, setStatus] = useState("Active");
+  const [citizenship, setCitizenship] = useState("KZ");
+  const [placeOfBirth, setPlaceOfBirth] = useState("");
 
-  // Organization (optional)
-  const [organizationNodeId, setOrganizationNodeId] = useState("");
-  const [positionTitle, setPositionTitle] = useState("");
-  const [organizationRole, setOrganizationRole] = useState<string[]>(["EMPLOYEE"]);
+  // Org State
+  const [orgNodes, setOrgNodes] = useState<OrgNodeListItem[]>([]);
+  const [selectedOrgId, setSelectedOrgId] = useState<string[]>([]);
+  const [selectedDivId, setSelectedDivId] = useState<string[]>([]);
+  const [selectedDeptId, setSelectedDeptId] = useState<string[]>([]);
+  const [selectedPos, setSelectedPos] = useState<string[]>([]);
 
-  const [roles, setRoles] = useState<RoleItem[] | null>(null);
-  const [rolesError, setRolesError] = useState<string | null>(null);
+  // Docs State
+  const [stagedDocs, setStagedDocs] = useState<StagedDoc[]>([]);
+  const [isDragging, setIsDragging] = useState(false);
+
+  // --- Logic ---
 
   const reset = React.useCallback(() => {
     setTab("account");
     setIsSubmitting(false);
+    setLoadingText("");
 
     setLastName("");
     setFirstName("");
     setMiddleName("");
     setLogin("");
     setEmail("");
-    setPhone("");
-    setPassword("");
-    setPasswordRepeat("");
-    setRoleCode([]);
+    setPhone("+7 ");
+    setPassword(generatePassword12());
 
     setIin("");
     setBirthDate("");
     setHireDate("");
+    setGender("");
+    setStatus("Active");
+    setCitizenship("KZ");
+    setPlaceOfBirth("");
 
-    setOrganizationNodeId("");
-    setPositionTitle("");
-    setOrganizationRole(["EMPLOYEE"]);
+    setSelectedOrgId([]);
+    setSelectedDivId([]);
+    setSelectedDeptId([]);
+    setSelectedPos([]);
 
-    setRoles(null);
-    setRolesError(null);
+    setStagedDocs([]);
+    setIsDragging(false);
   }, []);
 
   useEffect(() => {
-    if (!open) return;
-
-    let cancelled = false;
-    getAllRoles()
-      .then((r) => {
-        if (cancelled) return;
-        setRoles(r);
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setRoles([]);
-        setRolesError("Не удалось загрузить роли (возможно, нет прав или сервис Access недоступен).");
-      });
-
-    return () => {
-      cancelled = true;
-    };
+    if (open) {
+      if (!password) setPassword(generatePassword12());
+      listOrgNodes().then(setOrgNodes).catch(() => setOrgNodes([]));
+    }
   }, [open]);
 
-  const pwd = useMemo(() => validatePassword(password), [password]);
-  const passwordOk = pwd.minLen && pwd.upper && pwd.lower && pwd.digit && pwd.symbol;
-  const passwordsMatch = password.length > 0 && passwordRepeat.length > 0 && password === passwordRepeat;
+  // Derived Options
+  const orgOptions = useMemo(() => orgNodes.filter(n => !n.parentId || n.type === "Organization").map(n => ({ value: n.id, content: n.name })), [orgNodes]);
+  const divOptions = useMemo(() => selectedOrgId.length ? orgNodes.filter(n => n.parentId === selectedOrgId[0]).map(n => ({ value: n.id, content: n.name })) : [], [orgNodes, selectedOrgId]);
+  const deptOptions = useMemo(() => selectedDivId.length ? orgNodes.filter(n => n.parentId === selectedDivId[0]).map(n => ({ value: n.id, content: n.name })) : [], [orgNodes, selectedDivId]);
 
-  const lastNameOk = lastName.trim().length > 0;
-  const firstNameOk = firstName.trim().length > 0;
-  const loginOk = isValidLogin(login);
-  const emailOk = isValidEmail(email);
-  const phoneOk = phone.trim().length > 0;
-
-  const iinOk = /^\d{12}$/.test(iin.trim());
-  const birthOk = isIsoDate(birthDate);
-  const hireOk = isIsoDate(hireDate);
-
-  const requiredAccountOk = lastNameOk && firstNameOk && loginOk && emailOk && phoneOk && passwordOk && passwordsMatch;
-  const requiredHrOk = iinOk && birthOk && hireOk;
-  const canSubmit = requiredAccountOk && requiredHrOk && !isSubmitting;
-
-  const roleOptions = useMemo(
-    () =>
-      (roles ?? []).map((r) => ({
-        value: r.code,
-        content: r.name ? `${r.name} (${r.code})` : r.code,
-      })),
-    [roles],
-  );
-
-  const submit = async () => {
-    if (!canSubmit) {
-      toast.error("Заполните обязательные поля и проверьте пароль/HR-данные.");
-      return;
+  // Drag & Drop
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(false);
+    if (e.dataTransfer.files?.length) {
+      const files = Array.from(e.dataTransfer.files);
+      setStagedDocs(prev => [...prev, ...files.map(f => ({ id: Math.random().toString(36), file: f, type: "IdentityCard_KZ" }))]);
     }
-
-    const request: CreateUserRequest = {
-      login: login.trim(),
-      email: email.trim(),
-      phone: phone.trim(),
-      password,
-      firstName: firstName.trim(),
-      lastName: lastName.trim(),
-      middleName: middleName.trim() ? middleName.trim() : undefined,
-      roleCode: roleCode[0] ? roleCode[0] : undefined,
-
-      iin: iin.trim(),
-      birthDate: birthDate.trim(),
-      hireDate: hireDate.trim(),
-
-      organizationNodeId: organizationNodeId.trim() ? organizationNodeId.trim() : undefined,
-      positionTitle: positionTitle.trim() ? positionTitle.trim() : undefined,
-      organizationRole: (organizationRole[0] as CreateUserRequest["organizationRole"]) || "EMPLOYEE",
-    };
-
-    setIsSubmitting(true);
-    try {
-      const res = await createUser(request);
-      toast.success("Пользователь создан");
-
-      const created: UserListItem = {
-        userId: res.userId,
-        firstName: request.firstName,
-        lastName: request.lastName,
-        middleName: request.middleName ?? null,
-        status: "ACTIVE",
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        login: request.login,
-        email: request.email,
-        isBlocked: false,
-        isActive: true,
-      };
-
-      onCreated(created);
-    } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : "Не удалось создать пользователя";
-      toast.error(msg);
-      setIsSubmitting(false);
+  };
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files?.length) {
+      const files = Array.from(e.target.files);
+      setStagedDocs(prev => [...prev, ...files.map(f => ({ id: Math.random().toString(36), file: f, type: "IdentityCard_KZ" }))]);
     }
   };
 
+  // Validation
+  const requiredAccountOk = lastName.trim().length > 0 && firstName.trim().length > 0 && isValidLogin(login) && isValidEmail(email) && phone.replace(/\D/g, "").length === 11;
+  const requiredHrOk = /^\d{12}$/.test(iin.trim()) && isIsoDate(birthDate) && isIsoDate(hireDate);
+  const canSubmit = requiredAccountOk && requiredHrOk && !isSubmitting;
+
+  const submit = async () => {
+    if (!canSubmit) {
+      toast.error("Проверьте обязательные поля (отмечены *)");
+      return;
+    }
+
+    setIsSubmitting(true);
+    setLoadingText("Создание сотрудника...");
+
+    try {
+      let finalNodeId = undefined;
+      if (selectedDeptId.length > 0) finalNodeId = selectedDeptId[0];
+      else if (selectedDivId.length > 0) finalNodeId = selectedDivId[0];
+      else if (selectedOrgId.length > 0) finalNodeId = selectedOrgId[0];
+
+      const createReq: CreateUserRequest = {
+        login: login.trim(),
+        email: email.trim(),
+        phone: phone.trim(),
+        password,
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+        middleName: middleName.trim() || undefined,
+        roleCode: undefined,
+        iin: iin.trim(),
+        birthDate: birthDate.trim(),
+        hireDate: hireDate.trim(),
+        organizationNodeId: finalNodeId,
+        positionTitle: selectedPos[0],
+        organizationRole: "EMPLOYEE",
+      };
+
+      const res = await createUser(createReq);
+
+      setLoadingText("Запись данных HR...");
+      await upsertHrProfile(res.userId, {
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+        middleName: middleName.trim() || null,
+        iin: iin.trim(),
+        birthDate: birthDate.trim(),
+        hireDate: hireDate.trim(),
+        gender: gender || null,
+        status: status || "Active",
+        citizenship: citizenship.trim() || null,
+        placeOfBirth: placeOfBirth.trim() || null,
+      });
+
+      if (stagedDocs.length) {
+        for (const [idx, doc] of stagedDocs.entries()) {
+          setLoadingText(`Загрузка документов (${idx + 1}/${stagedDocs.length})...`);
+          const fileRes = await uploadHrFile(res.userId, doc.file);
+          if (fileRes.ok) {
+            await addEmployeeDocument(res.userId, {
+              type: doc.type,
+              series: null,
+              number: "SCAN",
+              issueDate: null,
+              expiryDate: null,
+              issuedBy: null,
+              scanFileId: fileRes.file.id
+            });
+          }
+        }
+      }
+
+      toast.success("Сотрудник успешно создан");
+      onCreated({ ...res, ...createReq, status: "ACTIVE", isBlocked: false, isActive: true, middleName: createReq.middleName ?? null, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
+      reset();
+      onOpenChange(false);
+    } catch (e: any) {
+      toast.error(e.message || "Ошибка");
+    } finally {
+      setIsSubmitting(false);
+      setLoadingText("");
+    }
+  };
+
+  // --- Render ---
+
   return (
-    <MotionDialog
-      open={open}
-      onOpenChange={(next) => {
-        if (!next) reset();
-        onOpenChange(next);
-      }}
-    >
-      <MotionDialogContent className="max-w-[860px] p-0 rounded-[24px] overflow-hidden">
-        <div className="p-6 pb-4">
-          <MotionDialogHeader>
-            <MotionDialogTitle className="text-[20px]">Создание сотрудника</MotionDialogTitle>
-            <DialogPrimitive.Description className="text-sm text-foreground/60">
-              Для безопасности заполняем учётную запись и HR-профиль. HR обязателен — он используется для стажа, поздравлений и кадровых сценариев.
-            </DialogPrimitive.Description>
+    <MotionDialog open={open} onOpenChange={(v) => { if (!v) reset(); onOpenChange(v); }}>
+      <MotionDialogContent className="max-w-[850px] max-h-[90vh] flex flex-col p-0 rounded-2xl bg-background border border-border shadow-2xl overflow-hidden outline-none">
+
+        {/* Header */}
+        <div className="flex-none px-6 py-5 border-b border-border/40 bg-background/80 backdrop-blur-md sticky top-0 z-10">
+          <MotionDialogHeader className="space-y-1">
+            <MotionDialogTitle className="text-xl font-bold tracking-tight">Новый сотрудник</MotionDialogTitle>
+            <MotionDialogDescription className="text-sm text-muted-foreground/80">
+              Заполните основные данные для создания учетной записи
+            </MotionDialogDescription>
           </MotionDialogHeader>
         </div>
 
-        <div className="px-6 pb-6">
-          <Tabs value={tab} onValueChange={(v) => setTab(v as CreateTab)}>
-            <TabsList className="grid grid-cols-3 w-full">
-              <TabsTrigger value="account">Учётная запись</TabsTrigger>
-              <TabsTrigger value="hr">HR</TabsTrigger>
-              <TabsTrigger value="org">Организация</TabsTrigger>
+        {/* Loading Overlay */}
+        {isSubmitting && (
+          <div className="absolute inset-0 z-50 bg-background/80 backdrop-blur-sm flex flex-col items-center justify-center animate-in fade-in duration-300">
+            <div className="w-10 h-10 border-4 border-primary/30 border-t-primary rounded-full animate-spin mb-4" />
+            <span className="text-base font-medium text-foreground">{loadingText}</span>
+          </div>
+        )}
+
+        <Tabs value={tab} onValueChange={(v) => setTab(v as CreateTab)} className="flex-1 flex flex-col min-h-0">
+
+          {/* Navigation */}
+          <div className="flex-none px-6 pt-4 pb-2">
+            <TabsList className="w-full justify-start h-auto p-1 bg-muted/30 rounded-lg gap-1">
+              <TabItem value="account" icon={Person} label="Учётная запись" active={tab === "account"} />
+              <TabItem value="hr" icon={FileText} label="HR Данные" active={tab === "hr"} />
+              <TabItem value="org" icon={Briefcase} label="Организация" active={tab === "org"} />
+              <TabItem value="docs" icon={LayoutList} label="Документы" active={tab === "docs"} />
             </TabsList>
+          </div>
 
-            <TabsContent value="account" className="mt-5">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <TextInput
-                  value={lastName}
-                  onUpdate={setLastName}
-                  size="l"
-                  placeholder="Фамилия *"
-                  validationState={lastName.length === 0 ? undefined : lastNameOk ? "valid" : "invalid"}
-                />
-                <TextInput
-                  value={firstName}
-                  onUpdate={setFirstName}
-                  size="l"
-                  placeholder="Имя *"
-                  validationState={firstName.length === 0 ? undefined : firstNameOk ? "valid" : "invalid"}
-                />
-                <TextInput value={middleName} onUpdate={setMiddleName} size="l" placeholder="Отчество" />
+          <div className="flex-1 overflow-y-auto px-6 py-6 custom-scrollbar">
 
-                <TextInput
-                  value={login}
-                  onUpdate={setLogin}
-                  size="l"
-                  placeholder="Логин *"
-                  validationState={login.length === 0 ? undefined : loginOk ? "valid" : "invalid"}
-                  errorMessage={
-                    login.length === 0
-                      ? undefined
-                      : loginOk
-                        ? undefined
-                        : "Латиница, цифры, точка, дефис, подчёркивание. 3–64 символа."
-                  }
-                  className="md:col-span-2"
-                />
-                <TextInput
-                  value={email}
-                  onUpdate={setEmail}
-                  size="l"
-                  placeholder="Email *"
-                  validationState={email.length === 0 ? undefined : emailOk ? "valid" : "invalid"}
-                  errorMessage={email.length === 0 ? undefined : emailOk ? undefined : "Некорректный email"}
-                />
+            <TabsContent value="account" className="mt-0 space-y-8 focus-visible:outline-none animate-in fade-in slide-in-from-bottom-2 duration-300">
+              <Section title="Персональные данные">
+                <div className="grid grid-cols-3 gap-4">
+                  <Field label="Фамилия" required><TextInput value={lastName} onUpdate={setLastName} size="l" placeholder="Иванов" className="w-full" view="normal" /></Field>
+                  <Field label="Имя" required><TextInput value={firstName} onUpdate={setFirstName} size="l" placeholder="Иван" className="w-full" view="normal" /></Field>
+                  <Field label="Отчество"><TextInput value={middleName} onUpdate={setMiddleName} size="l" placeholder="Иванович" className="w-full" view="normal" /></Field>
+                </div>
+              </Section>
 
-                <TextInput value={phone} onUpdate={setPhone} size="l" placeholder="Телефон *" className="md:col-span-2" />
+              <Section title="Учетные данные">
+                <div className="grid grid-cols-2 gap-4">
+                  <Field label="Логин" required><TextInput value={login} onUpdate={(v) => setLogin(sanitizeLogin(v))} size="l" placeholder="i.ivanov" className="font-mono" view="normal" /></Field>
+                  <Field label="Email" required><TextInput value={email} onUpdate={setEmail} size="l" type="email" placeholder="ivanov@example.com" className="font-mono" view="normal" /></Field>
+                  <Field label="Телефон" required><TextInput value={phone} onUpdate={(v) => setPhone(formatPhone(v))} size="l" type="tel" placeholder="+7" className="font-mono" view="normal" /></Field>
+                  <Field label="Пароль" required>
+                    <div className="flex gap-2 w-full">
+                      <div className="flex-1">
+                        <TextInput value={password} onUpdate={setPassword} size="l" className="font-mono w-full" view="normal" />
+                      </div>
+                      <Button view="outlined" size="l" onClick={() => setPassword(generatePassword12())} title="Сгенерировать"><Icon data={ArrowRotateRight} /></Button>
+                    </div>
+                  </Field>
+                </div>
+              </Section>
+            </TabsContent>
 
-                <div className="space-y-2">
-                  <TextInput
-                    value={password}
-                    onUpdate={setPassword}
-                    size="l"
-                    placeholder="Пароль *"
-                    type="text"
-                    validationState={password.length === 0 ? undefined : passwordOk ? "valid" : "invalid"}
-                  />
-                  <div className="flex items-center justify-between">
-                    <Button
-                      view="flat"
-                      size="m"
-                      onClick={() => {
-                        const next = generatePassword12();
-                        setPassword(next);
-                        setPasswordRepeat(next);
-                      }}
-                      disabled={isSubmitting}
-                    >
-                      <RefreshCw className="h-4 w-4 mr-2" />
-                      Сгенерировать пароль
-                    </Button>
-                    <div className="text-xs text-foreground/45">12 символов</div>
+            <TabsContent value="hr" className="mt-0 space-y-8 focus-visible:outline-none animate-in fade-in slide-in-from-bottom-2 duration-300">
+              <Section title="Основные сведения">
+                <div className="grid grid-cols-3 gap-4">
+                  <Field label="ИИН" required><TextInput value={iin} onUpdate={(v) => setIin(v.replace(/\D/g, "").slice(0, 12))} size="l" placeholder="12 цифр" className="font-mono" view="normal" /></Field>
+                  <Field label="Дата рождения" required><TextInput type="date" value={birthDate} onUpdate={setBirthDate} size="l" view="normal" /></Field>
+                  <Field label="Дата приема" required><TextInput type="date" value={hireDate} onUpdate={setHireDate} size="l" view="normal" /></Field>
+                </div>
+              </Section>
+              <Section title="Дополнительно">
+                <div className="grid grid-cols-2 gap-4">
+                  <Field label="Пол"><Select size="l" width="max" value={gender ? [gender] : []} onUpdate={v => setGender(v[0])} options={genderOptions} placeholder="Не указан" view="normal" /></Field>
+                  <Field label="Статус"><Select size="l" width="max" value={status ? [status] : []} onUpdate={v => setStatus(v[0])} options={statusOptions} view="normal" /></Field>
+                  <Field label="Гражданство"><Select size="l" width="max" filterable value={citizenship ? [citizenship] : []} onUpdate={v => setCitizenship(v[0])} options={countries} view="normal" /></Field>
+                  <Field label="Место рождения"><Select size="l" width="max" filterable value={placeOfBirth ? [placeOfBirth] : []} onUpdate={v => setPlaceOfBirth(v[0])} options={cities} placeholder="Выберите город" view="normal" /></Field>
+                </div>
+              </Section>
+            </TabsContent>
+
+            <TabsContent value="org" className="mt-0 space-y-8 focus-visible:outline-none animate-in fade-in slide-in-from-bottom-2 duration-300">
+              <Section title="Структурная принадлежность">
+                <div className="grid grid-cols-1 gap-4">
+                  <Field label="Организация"><Select size="l" width="max" filterable value={selectedOrgId} onUpdate={v => { setSelectedOrgId(v); setSelectedDivId([]); setSelectedDeptId([]); }} options={orgOptions} placeholder="Выберите организацию..." state={!selectedOrgId.length ? "error" : undefined} view="normal" /></Field>
+                  <div className="grid grid-cols-2 gap-4">
+                    <Field label="Подразделение"><Select size="l" width="max" filterable disabled={!selectedOrgId.length} value={selectedDivId} onUpdate={v => { setSelectedDivId(v); setSelectedDeptId([]); }} options={divOptions} placeholder="Подразделение..." view="normal" /></Field>
+                    <Field label="Отдел"><Select size="l" width="max" filterable disabled={!selectedDivId.length} value={selectedDeptId} onUpdate={v => setSelectedDeptId(v)} options={deptOptions} placeholder="Отдел..." view="normal" /></Field>
                   </div>
+                  <Field label="Должность"><Select size="l" width="max" filterable value={selectedPos} onUpdate={setSelectedPos} options={positionsList} placeholder="Выберите должность" view="normal" /></Field>
                 </div>
+              </Section>
+            </TabsContent>
 
-                <TextInput
-                  value={passwordRepeat}
-                  onUpdate={setPasswordRepeat}
-                  size="l"
-                  placeholder="Повторите пароль *"
-                  type="text"
-                  validationState={passwordRepeat.length === 0 ? undefined : passwordsMatch ? "valid" : "invalid"}
-                  errorMessage={passwordRepeat.length === 0 ? undefined : passwordsMatch ? undefined : "Пароли не совпадают"}
-                />
-
-                <div className="md:col-span-3 grid grid-cols-1 md:grid-cols-2 gap-2 -mt-1">
-                  {ruleRow(pwd.minLen, "Не короче 12 символов")}
-                  {ruleRow(pwd.upper, "Есть заглавная буква (A–Z)")}
-                  {ruleRow(pwd.lower, "Есть строчная буква (a–z)")}
-                  {ruleRow(pwd.digit, "Есть цифра (0–9)")}
-                  {ruleRow(pwd.symbol, "Есть символ (например: !@#)")}
-                </div>
-
-                <div className="md:col-span-3 border-t border-border/60 pt-4 mt-1">
-                  <div className="text-xs font-medium text-foreground/80 mb-2">Роль (опционально)</div>
-                  <Select
-                    value={roleCode}
-                    onUpdate={setRoleCode}
-                    size="l"
-                    width="max"
-                    placeholder="Не назначать"
-                    disabled={roles === null || roleOptions.length === 0}
-                    options={roleOptions}
-                  />
-                  <div className="text-xs text-foreground/50 mt-2">
-                    {rolesError
-                      ? rolesError
-                      : "Базовую роль можно назначить сразу. Расширенные права — на странице доступа."}
+            <TabsContent value="docs" className="mt-0 h-full flex flex-col gap-6 focus-visible:outline-none animate-in fade-in slide-in-from-bottom-2 duration-300">
+              <div
+                onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+                onDragLeave={() => setIsDragging(false)}
+                onDrop={handleDrop}
+                className={cn(
+                  "flex-none h-40 rounded-xl border-2 border-dashed transition-all duration-200 flex flex-col items-center justify-center cursor-pointer group bg-muted/10",
+                  isDragging ? "border-primary bg-primary/5 scale-[1.01]" : "border-border hover:border-foreground/20 hover:bg-muted/30"
+                )}
+              >
+                <label className="w-full h-full flex flex-col items-center justify-center cursor-pointer">
+                  <div className="w-12 h-12 rounded-full bg-background shadow-sm flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
+                    <UploadCloud size={24} className={cn("transition-colors", isDragging ? "text-primary" : "text-muted-foreground")} />
                   </div>
+                  <h3 className="text-base font-semibold text-foreground">Загрузить документы</h3>
+                  <p className="text-xs text-muted-foreground mt-1">Перетащите сканы сюда</p>
+                  <input type="file" multiple hidden onChange={handleFileSelect} />
+                </label>
+              </div>
+
+              <div className="flex-1 min-h-0 bg-muted/10 rounded-xl p-1 overflow-hidden border border-border/30">
+                <div className="h-full overflow-y-auto px-3 py-3 space-y-2 custom-scrollbar">
+                  {stagedDocs.length === 0 ? (
+                    <div className="h-full flex flex-col items-center justify-center text-muted-foreground/60">
+                      <span className="text-xs">Список документов пуст</span>
+                    </div>
+                  ) : (
+                    stagedDocs.map((doc) => (
+                      <div key={doc.id} className="flex items-center gap-4 p-3 bg-background rounded-lg border border-border/50 shadow-sm hover:shadow-md transition-shadow">
+                        <div className="flex-none w-10 h-10 rounded bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                          <Icon data={FileIcon} size={20} />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="text-sm font-medium truncate mb-1">{doc.file.name}</div>
+                          <Select
+                            size="m"
+                            view="normal"
+                            value={[doc.type]}
+                            onUpdate={v => setStagedDocs(d => d.map(x => x.id === doc.id ? { ...x, type: v[0] } : x))}
+                            options={documentTypeOptions}
+                            className="w-48"
+                          />
+                        </div>
+                        <Button view="flat" size="m" onClick={() => setStagedDocs(d => d.filter(x => x.id !== doc.id))} title="Удалить">
+                          <Icon data={TrashBin} size={18} />
+                        </Button>
+                      </div>
+                    ))
+                  )}
                 </div>
               </div>
             </TabsContent>
 
-            <TabsContent value="hr" className="mt-5">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <TextInput
-                  value={iin}
-                  onUpdate={setIin}
-                  size="l"
-                  placeholder="ИИН (12 цифр) *"
-                  validationState={iin.length === 0 ? undefined : iinOk ? "valid" : "invalid"}
-                  errorMessage={iin.length === 0 ? undefined : iinOk ? undefined : "ИИН должен содержать 12 цифр"}
-                />
-                <TextInput
-                  value={birthDate}
-                  onUpdate={setBirthDate}
-                  size="l"
-                  placeholder="Дата рождения (YYYY-MM-DD) *"
-                  validationState={birthDate.length === 0 ? undefined : birthOk ? "valid" : "invalid"}
-                  errorMessage={birthDate.length === 0 ? undefined : birthOk ? undefined : "Формат: YYYY-MM-DD"}
-                />
-                <TextInput
-                  value={hireDate}
-                  onUpdate={setHireDate}
-                  size="l"
-                  placeholder="Дата приёма (YYYY-MM-DD) *"
-                  validationState={hireDate.length === 0 ? undefined : hireOk ? "valid" : "invalid"}
-                  errorMessage={hireDate.length === 0 ? undefined : hireOk ? undefined : "Формат: YYYY-MM-DD"}
-                />
-                <div className="md:col-span-3 text-xs text-foreground/50">
-                  Эти данные используются в Loyalty (стаж/дни рождения) и для кадровых процессов.
-                </div>
-              </div>
-            </TabsContent>
+          </div>
+        </Tabs>
 
-            <TabsContent value="org" className="mt-5">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <TextInput
-                  value={organizationNodeId}
-                  onUpdate={setOrganizationNodeId}
-                  size="l"
-                  placeholder="ID узла (отдел/подразделение) — GUID"
-                  className="md:col-span-2"
-                />
-                <Select
-                  value={organizationRole}
-                  onUpdate={setOrganizationRole}
-                  size="l"
-                  width="max"
-                  options={[
-                    { value: "EMPLOYEE", content: "Сотрудник" },
-                    { value: "DEPUTY", content: "Заместитель" },
-                    { value: "HEAD", content: "Руководитель" },
-                  ]}
-                />
-                <TextInput
-                  value={positionTitle}
-                  onUpdate={setPositionTitle}
-                  size="l"
-                  placeholder="Должность (например: Менеджер склада)"
-                  className="md:col-span-3"
-                />
-                <div className="md:col-span-3 text-xs text-foreground/50">
-                  Организация опциональна: если не заполнить, сотрудник будет создан без привязки к структуре.
-                </div>
-              </div>
-            </TabsContent>
-          </Tabs>
+        {/* Footer */}
+        <div className="flex-none p-5 border-t border-border/40 bg-background/90 backdrop-blur-md flex justify-between items-center">
+          <div className="text-xs text-muted-foreground/60">
+            <span className="text-destructive font-bold">*</span> — обязательные поля
+          </div>
+          <div className="flex gap-3">
+            <Button view="flat" size="l" disabled={isSubmitting} onClick={() => { reset(); onOpenChange(false); }}>
+              Отмена
+            </Button>
+            <Button view="action" size="l" onClick={submit} disabled={!canSubmit || isSubmitting} loading={isSubmitting}>
+              Создать сотрудника
+            </Button>
+          </div>
         </div>
 
-        <div className="px-6 py-4 border-t border-border/60 bg-card/40 flex items-center justify-end gap-3">
-          <Button
-            view="flat"
-            size="l"
-            onClick={() => {
-              reset();
-              onOpenChange(false);
-            }}
-            disabled={isSubmitting}
-          >
-            Отмена
-          </Button>
-          <Button view="action" size="l" disabled={!canSubmit} loading={isSubmitting} onClick={submit}>
-            Создать
-          </Button>
-        </div>
       </MotionDialogContent>
     </MotionDialog>
   );
 }
 
+// --- Subcomponents ---
+
+function TabItem({ value, icon, label, active }: { value: string, icon: any, label: string, active: boolean }) {
+  return (
+    <TabsTrigger
+      value={value}
+      className={cn(
+        "flex-1 flex items-center justify-center gap-2 rounded-md py-2 transition-all outline-none",
+        active ? "bg-background shadow-sm text-foreground font-medium" : "text-muted-foreground hover:bg-background/50 hover:text-foreground/80"
+      )}
+    >
+      <Icon data={icon} size={16} />
+      <span className="text-[13px]">{label}</span>
+    </TabsTrigger>
+  );
+}
+
+function Section({ title, children }: { title: string, children: React.ReactNode }) {
+  return (
+    <div className="space-y-4">
+      <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
+        {title}
+      </h3>
+      {children}
+    </div>
+  );
+}
+
+function Field({ label, required, children }: { label: string, required?: boolean, children: React.ReactNode }) {
+  return (
+    <div className="space-y-1.5">
+      <Label className="text-[11px] font-semibold text-foreground/70 pl-0.5 flex items-center">
+        {label} {required && <span className="text-destructive ml-0.5">*</span>}
+      </Label>
+      {children}
+    </div>
+  );
+}

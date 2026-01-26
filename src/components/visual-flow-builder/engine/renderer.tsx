@@ -4,7 +4,6 @@ import React from 'react';
 import { useFlowStore } from '../store';
 import { ProcessNode } from '../components/ProcessNode';
 import { InsertZone } from '../components/InsertZone';
-import { ConnectionLine } from '../components/ConnectionLine';
 
 interface FlowRendererProps {
     nodeId?: string;
@@ -20,12 +19,12 @@ const FlowRendererComponent = ({ nodeId }: FlowRendererProps) => {
     // Recursive render: Node -> InsertZone -> NextNode
     return (
         <div className="flex flex-col items-center">
-            {/* The Node Card with exit animation */}
+            {/* The Node Card */}
             <ProcessNode key={node.id} node={node} />
 
             {node.next && (
                 <>
-                    {/* Drop Zone between execution steps */}
+                    {/* Drop Zone between nodes */}
                     <InsertZone afterNodeId={node.id} />
 
                     {/* Recursive Call */}
@@ -47,6 +46,5 @@ const FlowRendererComponent = ({ nodeId }: FlowRendererProps) => {
 
 // Memoize to prevent re-renders during camera movement
 export const FlowRenderer = React.memo(FlowRendererComponent, (prev, next) => {
-    // Only re-render if nodeId changes
     return prev.nodeId === next.nodeId;
 });

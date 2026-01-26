@@ -68,7 +68,7 @@ export function useUsersTable(query: string, statusFilter: string, reloadToken: 
   const [error, setError] = useState<string | null>(null);
 
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [sortState, setSortState] = useState<TableSortState>([{ column: "user", order: "asc" }]);
+  const [sortState, setSortState] = useState<TableSortState>([]);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
 
@@ -105,6 +105,12 @@ export function useUsersTable(query: string, statusFilter: string, reloadToken: 
       qs.set("pageSize", String(pageSize));
       if (q) qs.set("q", q);
 
+      const sort = sortState?.[0];
+      if (sort?.column) {
+        qs.set("sortField", sort.column);
+        qs.set("sortOrder", sort.order);
+      }
+
       const res = await apiJson<UsersListResponse>(`/api/users?${qs.toString()}`, {
         method: "GET",
         signal: controller.signal,
@@ -120,7 +126,7 @@ export function useUsersTable(query: string, statusFilter: string, reloadToken: 
     } finally {
       setIsLoading(false);
     }
-  }, [loaded, userId, page, pageSize, query]);
+  }, [loaded, userId, page, pageSize, query, sortState]);
 
   useEffect(() => {
     void reload();

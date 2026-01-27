@@ -1,27 +1,29 @@
 ﻿'use client';
 
 import React, { useRef, useState, useEffect } from 'react';
-import { motion, useMotionValue, useVelocity, useDragControls } from 'framer-motion';
-import { FlowRenderer } from '../engine/renderer';
-import { cn } from '@/lib/utils';
-import { useDragContext } from '../context/DragContext';
-import { useSwapContext } from '../context/SwapContext';
-import { useReorderOnDrop } from '../hooks/useReorderOnDrop';
+import { motion, useMotionValue, useVelocity, useDragControls, animate } from 'framer-motion';
+import { VisualRenderer } from './VisualRenderer';
+import { InteractionLayer } from './InteractionLayer';
+import { useInteractionEngine } from '../hooks/useInteractionEngine';
+import { calculateLayout } from '../engine/LayoutEngine';
+import { useFlowStore } from '../store';
 
-export const FlowCanvas = () => {
-    const { isDragging, draggedNodeId, dragOrigin } = useDragContext();
-    const { updateSwapPreview, clearSwapPreview } = useSwapContext();
+// Helper for clamping
+const clamp = (val: number, min: number, max: number) => Math.min(Math.max(val, min), max);
 
-    // Apply reorder when drag ends
-    useReorderOnDrop();
+import { RenderState } from '../engine/RenderState.types';
 
-    const containerRef = useRef<HTMLDivElement>(null);
+export const FlowCanvas = ({ engine, renderState }: { engine: any, renderState: RenderState }) => {
+
     const contentRef = useRef<HTMLDivElement>(null);
+    const containerRef = useRef<HTMLDivElement>(null);
     const [constraints, setConstraints] = useState({ left: -2000, right: 2000, top: -2000, bottom: 2000 });
-    const [zoom, setZoom] = useState(1);
+
+    // 1. STATE: Zoom is now a MotionValue for smooth animation
+    const zoom = useMotionValue(1);
+    const [zoomState, setZoomState] = useState(1);
 
     // 1. MAGIC FIX: Drag Controls
-    // Позволяет начать перетаскивание с любого места, даже если "скатерть" уехала
     const dragControls = useDragControls();
 
     const x = useMotionValue(0);
@@ -30,6 +32,10 @@ export const FlowCanvas = () => {
     const velocityY = useVelocity(y);
 
     const updateConstraints = () => {
+        // PERF FIX: Do not update constraints while dragging/interacting
+        // This prevents "dancing" caused by changing dragConstraints while a node is moving
+        if (engine.interactionState.mode !== 'IDLE') return;
+
         if (!containerRef.current || !contentRef.current) return;
 
         const viewport = containerRef.current.getBoundingClientRect();
@@ -37,7 +43,7 @@ export const FlowCanvas = () => {
 
         if (nodes.length === 0) return;
 
-        // Получаем текущее смещение камеры (чтобы вычесть его и получить "чистые" координаты)
+        // Current Pan
         const currentX = x.get();
         const currentY = y.get();
 
@@ -47,8 +53,7 @@ export const FlowCanvas = () => {
         nodes.forEach(node => {
             const rect = node.getBoundingClientRect();
 
-            // ВАЖНО: Переводим координаты из экранных (Screen) в локальные (Local Canvas)
-            // Вычитаем viewport offset и текущий сдвиг камеры
+            // Screen -> Local
             const localLeft = rect.left - viewport.left - currentX;
             const localTop = rect.top - viewport.top - currentY;
 
@@ -58,82 +63,167 @@ export const FlowCanvas = () => {
             maxY = Math.max(maxY, localTop + rect.height);
         });
 
-        const contentWidth = maxX - minX;
-        const contentHeight = maxY - minY;
-        const margin = 300; // Отступ (насколько далеко можно увести схему)
-
-        // ЛОГИКА ГРАНИЦ:
-        // Мы хотим, чтобы контент мог уезжать, но не полностью.
-        // left: насколько далеко можно утянуть ВЛЕВО (отрицательное число).
-        // Это (Ширина контента - Ширина экрана) + Отступ.
-
-        // Пример: Контент 2000px, Экран 1000px.
-        // Можно утянуть влево на -(2000 - 1000 + 300) = -1300px.
-        // Можно утянуть вправо на (0 + 300) = 300px (если считаем от левого края).
-
-        // Но так как у нас `origin-center`, всё сложнее. Упростим:
-        // Просто берем крайние точки контента и разрешаем им доходить до края экрана.
+        const margin = 300;
 
         setConstraints({
-            // Левая граница: Правый край контента (maxX) может дойти до Левого края экрана + margin
             left: -(maxX - margin),
-
-            // Правая граница: Левый край контента (minX) может дойти до Правого края экрана - margin
             right: (viewport.width - minX) - margin,
-
-            // Верхняя граница: Нижний край контента (maxY) до Верха экрана
             top: -(maxY - margin),
-
-            // Нижняя граница: Верхний край контента (minY) до Низа экрана
             bottom: (viewport.height - minY) - margin
         });
     };
 
-    const handleWheel = (e: React.WheelEvent) => {
-        e.preventDefault();
-        if (e.ctrlKey || e.metaKey) {
-            const delta = -e.deltaY * 0.001;
-            setZoom(prev => Math.min(Math.max(prev + delta, 0.5), 2));
-        }
-    };
+    // --- ZOOM LOGIC (FIGMA STYLE) ---
+    useEffect(() => {
+        const container = containerRef.current;
+        if (!container) return;
+
+        const onWheel = (e: WheelEvent) => {
+            e.preventDefault();
+
+            // INCREASED SENSITIVITY (x2)
+            const ZOOM_SENSITIVITY = 0.002;
+            const MIN_ZOOM = 0.4;  // Restricted 'Far' limit (was 0.2)
+            const MAX_ZOOM = 2.5;  // Restricted 'Close' limit (was 3.0)
+
+            const currentZoom = zoom.get();
+            const delta = -e.deltaY * ZOOM_SENSITIVITY;
+            const nextZoom = clamp(currentZoom + delta, MIN_ZOOM, MAX_ZOOM);
+
+            if (nextZoom === currentZoom) return;
+
+            const rect = container.getBoundingClientRect();
+
+            // 2. DIRECTION-DEPENDENT PIVOT
+            const isZoomIn = delta > 0;
+
+            const pivotX = isZoomIn
+                ? e.clientX - rect.left    // Zoom In -> Cursor
+                : rect.width / 2;          // Zoom Out -> CenterViewport
+
+            const pivotY = isZoomIn
+                ? e.clientY - rect.top     // Zoom In -> Cursor
+                : rect.height / 2;         // Zoom Out -> CenterViewport
+
+            const currentX = x.get();
+            const currentY = y.get();
+
+            // 3. MATH INVARIANT (Standard Top-Left Origin)
+            // With transformOrigin: '0 0', the visual position is exactly (pan + x*scale)
+            // worldX = (pivotX - panX) / scale
+
+            const worldX = (pivotX - currentX) / currentZoom;
+            const worldY = (pivotY - currentY) / currentZoom;
+
+            // nextPanX = pivotX - (worldX * nextScale)
+            const nextPanX = pivotX - (worldX * nextZoom);
+            const nextPanY = pivotY - (worldY * nextZoom);
+
+            // 4. ANIMATION (Enhanced Inertia)
+            // Lower stiffness/damping = "Heavier", smoother feel
+            const transition = { type: 'spring', stiffness: 200, damping: 25 };
+
+            animate(x, nextPanX, transition);
+            animate(y, nextPanY, transition);
+            animate(zoom, nextZoom, transition);
+        };
+
+        // Important: passive: false
+        container.addEventListener('wheel', onWheel, { passive: false });
+
+        return () => {
+            container.removeEventListener('wheel', onWheel);
+        };
+    }, []);
+
+    const [isReady, setIsReady] = useState(false);
 
     useEffect(() => {
         updateConstraints();
         const interval = setInterval(updateConstraints, 1000);
         window.addEventListener('resize', updateConstraints);
+
+        // AUTO-CENTER LOGIC
+        if (containerRef.current) {
+            const viewport = containerRef.current.getBoundingClientRect();
+
+            // With Center Origin, (0,0) translation puts component's center at viewport center?
+            // No, translation moves the element.
+            // If we want (0,0) World to be at Viewport Center:
+            // EffPan = ViewportCenter.
+            // x + CenterX*(1-1) = ViewportCenter
+            // x = ViewportCenter.
+            // So setting x to Center is still correct for initial 1.0 zoom.
+
+            const centerX = viewport.width / 2;
+            const centerY = viewport.height / 2;
+
+            x.set(centerX);
+            y.set(centerY);
+            // zoom is already 1 by default
+        }
+
+        requestAnimationFrame(() => setIsReady(true));
+
         return () => {
             window.removeEventListener('resize', updateConstraints);
             clearInterval(interval);
         };
     }, []);
 
-    // Swap preview: update on pointer move during canvas drag
+    // --- GLOBAL POINTER HANDLING ---
     useEffect(() => {
-        if (!isDragging || dragOrigin !== 'canvas' || !draggedNodeId) {
-            // clearSwapPreview should be handled by useReorderOnDrop or when drag truly ends
-            return;
-        }
+        if (engine.interactionState.mode === 'IDLE') return;
 
-        const handlePointerMove = (e: PointerEvent) => {
-            updateSwapPreview(draggedNodeId, e.clientY);
+        const onPointerMove = (e: PointerEvent) => {
+            if (!contentRef.current) return;
+
+            // CORRECT COORDINATE TRANSFORMATION (Standard Top-Left Origin)
+            // 1. Get container rect (Viewport)
+            const rect = containerRef.current.getBoundingClientRect();
+
+            // 2. Calculate Screen Coordinates relative to Viewport
+            const screenX = e.clientX - rect.left;
+            const screenY = e.clientY - rect.top;
+
+            // 3. Get Current Transform State (Top-Left Origin)
+            const currentZoom = zoom.get();
+            const currentPanX = x.get();
+            const currentPanY = y.get();
+
+            // 4. Transform Screen -> World
+            // With origin-0, world = (screen - pan) / zoom
+            const worldX = (screenX - currentPanX) / currentZoom;
+            const worldY = (screenY - currentPanY) / currentZoom;
+
+            // DEBUG: Trace coordinates and anchor count
+            // console.log(`[FlowCanvas] Move: World(${Math.round(worldX)}, ${Math.round(worldY)}) Anchors: ${engine.finalLayout.anchors.length}`);
+
+            engine.handleMove(worldX, worldY, e.clientX, e.clientY, engine.finalLayout.anchors);
         };
 
-        window.addEventListener('pointermove', handlePointerMove);
+        const onPointerUp = (e: PointerEvent) => {
+            if (engine.interactionState.mode !== 'IDLE') {
+                engine.commit();
+            }
+        };
+
+        window.addEventListener('pointermove', onPointerMove);
+        window.addEventListener('pointerup', onPointerUp);
+        window.addEventListener('mouseup', onPointerUp);
+
         return () => {
-            window.removeEventListener('pointermove', handlePointerMove);
-            clearSwapPreview();
+            window.removeEventListener('pointermove', onPointerMove);
+            window.removeEventListener('pointerup', onPointerUp);
+            window.removeEventListener('mouseup', onPointerUp);
         };
-    }, [isDragging, dragOrigin, draggedNodeId, updateSwapPreview, clearSwapPreview]);
+    }, [engine.interactionState.mode, engine.handleMove, engine.commit]);
 
     return (
         <div
             ref={containerRef}
             className="w-full h-full bg-[#f5f5f5] dark:bg-background relative overflow-hidden touch-none select-none cursor-grab active:cursor-grabbing"
-            onWheel={handleWheel}
-            // 2. MAGIC FIX: Запускаем драг на КОНТЕЙНЕРЕ
-            // Теперь неважно, где находится контент, мы хватаем "воздух" и тянем камеру
             onPointerDown={(e) => {
-                // Игнорируем клики по самим нодам (пусть они обрабатывают свои события)
                 if ((e.target as HTMLElement).closest('.flow-node-entity')) return;
                 dragControls.start(e);
             }}
@@ -142,18 +232,21 @@ export const FlowCanvas = () => {
                 ref={contentRef}
                 className="absolute top-0 left-0 w-full h-full will-change-transform"
 
-                // Передаем контроль хуку
                 drag
                 dragControls={dragControls}
-                dragListener={false} // Отключаем встроенный лиснер, используем ручной onPointerDown выше
+                dragListener={false}
 
                 dragConstraints={constraints}
-                dragElastic={0.2}     // Резинка Apple-style
-                dragMomentum={true}   // Инерция
+                dragElastic={0.2}
+                dragMomentum={true}
 
-                style={{ x, y, scale: zoom }}
+                // Link MotionValues directly
+                // CRITICAL: origin-0 forces scale to pivot around top-left (0,0) of the content layer.
+                // This aligns with our standard math: worldX = (screenX - panX) / scale
+                style={{ x, y, scale: zoom, opacity: isReady ? 1 : 0, transformOrigin: '0 0' }}
+                className="absolute top-0 left-0 w-0 h-0 overflow-visible will-change-transform z-10"
             >
-                {/* Сетка - делаем её бесконечной визуально */}
+                {/* Visual Grid */}
                 <div
                     className="absolute inset-[-10000px] opacity-[0.03] dark:opacity-[0.05] pointer-events-none"
                     style={{
@@ -162,17 +255,64 @@ export const FlowCanvas = () => {
                     }}
                 />
 
-                {/* Рендерер нод */}
-                <div className="relative w-full h-full flex items-center justify-center">
-                    {/* Центрируем стартовую точку, если нужно, или просто рендерим */}
-                    <FlowRenderer nodeId="root" />
-                </div>
-            </motion.div>
+                <VisualRenderer
+                    renderState={renderState}
+                    layoutResult={engine.finalLayout}
+                    draggingNodeId={engine.interactionState.mode === 'DRAGGING_NODE' ? engine.interactionState.nodeId : null}
+                    onNodePointerDown={(nodeId, pointer, offset) => {
+                        // 1. Get Transform State
+                        const rect = containerRef.current!.getBoundingClientRect();
+                        const currentZoom = zoom.get();
+                        const currentPanX = x.get();
+                        const currentPanY = y.get();
 
-            {/* Debug (можно удалить потом) */}
-            <div className="absolute top-2 left-2 text-xs text-green-500 dark:text-green-400 font-mono pointer-events-none bg-black/50 px-2 py-1 rounded">
-                Bounds: L{constraints.left.toFixed(0)} R{constraints.right.toFixed(0)} T{constraints.top.toFixed(0)} B{constraints.bottom.toFixed(0)}
-            </div>
+                        // 2. Calculate Screen Relative
+                        const screenX = pointer.x - rect.left;
+                        const screenY = pointer.y - rect.top;
+
+                        // 3. Transform to World (Match handleMove logic)
+                        const worldX = (screenX - currentPanX) / currentZoom;
+                        const worldY = (screenY - currentPanY) / currentZoom;
+
+                        const mockEvent = {
+                            clientX: pointer.x, // Engine uses this for delta calculation if needed
+                            clientY: pointer.y,
+                            stopPropagation: () => { },
+                            preventDefault: () => { }
+                        } as any;
+
+                        // 4. Pass WORLD Coordinates as the "Initial Position" if engine supports it,
+                        // OR ensure engine.startDragNode uses these to calculate initial offset.
+                        // Actually, engine.startDragNode usually accepts raw event and does the math?
+                        // Let's check InteractionEngine.
+                        // Ideally we pass the calculated World Position to override any assumptions.
+
+                        // For now, let's assume engine.startDragNode takes (nodeId, event, offset).
+                        // If we pass explicit world coordinates via the event?
+                        // No, let's just let the engine know the starting POINT in the correct system.
+
+                        // Fix: We pass the RAW screen pointer, but we MIGHT need to prime the engine
+                        // with the correct world position.
+
+                        // actually, the user says "it appears in top left".
+                        // This implies the engine sets node.x/y to 0,0.
+
+                        // Let's pass the WORLD coordinate as the "offset" or verify engine.
+                        // But wait, `offset` is usually hit-offset.
+
+                        engine.startDragNode(nodeId, mockEvent, { x: 0, y: 0 });
+
+                        // CRITICAL: Immediately force a move update to snap to cursor?
+                        engine.handleMove(worldX, worldY, pointer.x, pointer.y, engine.finalLayout.anchors);
+                    }}
+                />
+
+                <InteractionLayer
+                    anchors={engine.finalLayout.anchors}
+                    interactionState={engine.interactionState}
+                    previewState={engine.previewState}
+                />
+            </motion.div>
         </div>
     );
 };

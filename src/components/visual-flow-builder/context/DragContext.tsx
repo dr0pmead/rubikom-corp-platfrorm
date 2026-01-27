@@ -1,19 +1,60 @@
-'use client';
+import React, { createContext, useContext, useState } from 'react';
 
-import React, { createContext, useContext } from 'react';
-
-interface DragContextValue {
+interface DragState {
     isDragging: boolean;
     draggedNodeId: string | null;
-    dragOrigin: 'canvas' | 'sidebar' | null;
+    dragOrigin: { x: number; y: number } | null;
 }
 
-const DragContext = createContext<DragContextValue>({
-    isDragging: false,
-    draggedNodeId: null,
-    dragOrigin: null
-});
+interface DragContextType extends DragState {
+    startDrag: (nodeId: string, origin: { x: number; y: number }) => void;
+    endDrag: () => void;
+}
 
-export const useDragContext = () => useContext(DragContext);
+const DragContext = createContext<DragContextType | undefined>(undefined);
 
-export const DragContextProvider = DragContext.Provider;
+export const DragProvider = ({ children }: { children: React.ReactNode }) => {
+    const [state, setState] = useState<DragState>({
+        isDragging: false,
+        draggedNodeId: null,
+        dragOrigin: null
+    });
+
+    const startDrag = (nodeId: string, origin: { x: number; y: number }) => {
+        setState({
+            isDragging: true,
+            draggedNodeId: nodeId,
+            dragOrigin: origin
+        });
+    };
+
+    const endDrag = () => {
+        setState({
+            isDragging: false,
+            draggedNodeId: null,
+            dragOrigin: null
+        });
+    };
+
+    return (
+        <DragContext.Provider value={{ ...state, startDrag, endDrag }}>
+            {children}
+        </DragContext.Provider>
+    );
+};
+
+export const useDragContext = () => {
+    const context = useContext(DragContext);
+    // Optional: Return default if no provider, or throw error.
+    // For now, return safe default to allow partial usage.
+    if (!context) {
+        return {
+            isDragging: false,
+            draggedNodeId: null,
+            dragOrigin: null,
+            startDrag: () => { },
+            endDrag: () => { }
+        };
+    }
+    return context;
+};

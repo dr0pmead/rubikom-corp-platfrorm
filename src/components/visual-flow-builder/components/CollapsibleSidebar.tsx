@@ -1,81 +1,20 @@
-import React, { useState } from 'react';
+"use client";
+
+import React, { useState, useMemo } from 'react';
 import { Text, Icon } from '@gravity-ui/uikit';
-import {
-    Gear,
-    Diamond,
-    ArrowRotateRight,
-    ChevronRight,
-    FileText,
-    ListCheck,
-    Wrench,
-    Bell,
-    Calendar,
-    Persons,
-    Database,
-    Globe,
-    LayoutList
-} from '@gravity-ui/icons';
-import { useDraggable } from '@dnd-kit/core';
+import { ChevronRight } from '@gravity-ui/icons';
+// import { useDraggable } from '@dnd-kit/core';
 import { cn } from '@/lib/utils';
+import { useFlowStore } from '../store';
+import { getRegistryGroups, getNodeDefinition } from '../registry';
+import { RegistryGroup } from '../registry/types';
 
-// Sidebar data structure matching the screenshot
-const sidebarGroups = [
-    {
-        id: 'document',
-        title: 'Обработка документа',
-        items: [
-            { id: 'doc-create', label: 'Создать документ', icon: FileText, type: 'action' },
-            { id: 'doc-validate', label: 'Валидация', icon: ListCheck, type: 'action' },
-        ]
-    },
-    {
-        id: 'tasks',
-        title: 'Задания',
-        items: [
-            { id: 'task-create', label: 'Создать задачу', icon: ListCheck, type: 'action' },
-            { id: 'task-assign', label: 'Назначить исполнителя', icon: Persons, type: 'action' },
-        ]
-    },
-    {
-        id: 'constructions',
-        title: 'Конструкции',
-        items: [
-            { id: 'condition', label: 'Условие', icon: Diamond, type: 'condition' },
-            { id: 'loop', label: 'Цикл', icon: ArrowRotateRight, type: 'loop' },
-        ]
-    },
-    {
-        id: 'notifications',
-        title: 'Уведомления',
-        items: [
-            { id: 'notify-email', label: 'Email уведомление', icon: Bell, type: 'action' },
-            { id: 'notify-push', label: 'Push уведомление', icon: Bell, type: 'action' },
-        ]
-    },
-    {
-        id: 'actions',
-        title: 'Действия приложений',
-        items: [
-            { id: 'app-action', label: 'Выполнить действие', icon: Gear, type: 'action' },
-        ]
-    },
-    {
-        id: 'calendar',
-        title: 'Календарь',
-        items: [
-            { id: 'event-create', label: 'Создать событие', icon: Calendar, type: 'action' },
-        ]
-    },
-    {
-        id: 'database',
-        title: 'База данных',
-        items: [
-            { id: 'db-query', label: 'Запрос к БД', icon: Database, type: 'action' },
-        ]
-    },
-];
+export const CollapsibleSidebar = ({ onDragStart }: { onDragStart: (type: any, e: any) => void }) => {
+    const editorMode = useFlowStore(s => s.editorMode);
 
-export const CollapsibleSidebar = () => {
+    // Dynamic groups based on active mode
+    const groups = useMemo(() => getRegistryGroups(editorMode), [editorMode]);
+
     return (
         <aside
             className="pointer-events-auto w-[280px] bg-surface rounded-[24px] p-3 flex flex-col gap-1 overflow-y-auto scrollbar-hide"
@@ -84,19 +23,27 @@ export const CollapsibleSidebar = () => {
                 maxHeight: 'calc(100vh - 48px)'
             }}
         >
-            {sidebarGroups.map(group => (
-                <SidebarGroup key={group.id} group={group} />
+            {groups.map(group => (
+                <SidebarGroup key={group.id} group={group} mode={editorMode} onDragStart={onDragStart} />
             ))}
         </aside>
     );
 };
 
 interface SidebarGroupProps {
-    group: typeof sidebarGroups[0];
+    group: RegistryGroup;
+    mode: string;
 }
 
-const SidebarGroup = ({ group }: SidebarGroupProps) => {
-    const [isExpanded, setIsExpanded] = useState(false);
+interface SidebarGroupProps {
+    group: RegistryGroup;
+    mode: string;
+    onDragStart: (type: any, e: any) => void;
+}
+
+const SidebarGroup = ({ group, mode, onDragStart }: SidebarGroupProps) => {
+    // Default open common groups
+    const [isExpanded, setIsExpanded] = useState(true);
 
     return (
         <div className="rounded-[12px] overflow-hidden">
@@ -130,14 +77,13 @@ const SidebarGroup = ({ group }: SidebarGroupProps) => {
                         "overflow-hidden transition-all duration-200 ease-in-out",
                         isExpanded ? "opacity-100" : "opacity-0 h-0"
                     )}
-                    style={{
-                        maxHeight: isExpanded ? '500px' : '0'
-                    }}
                 >
                     <div className="pl-2 pr-1 pb-1 space-y-0.5">
-                        {group.items.map(item => (
-                            <SidebarItem key={item.id} item={item} />
-                        ))}
+                        {group.items.map(key => {
+                            const def = getNodeDefinition(key, mode);
+                            if (!def) return null;
+                            return <SidebarItem key={key} itemKey={key} def={def} onDragStart={onDragStart} />;
+                        })}
                     </div>
                 </div>
             )}
@@ -146,43 +92,52 @@ const SidebarGroup = ({ group }: SidebarGroupProps) => {
 };
 
 interface SidebarItemProps {
-    item: {
-        id: string;
-        label: string;
-        icon: any;
-        type: string;
-    };
+    itemKey: string;
+    def: any; // NodeRegistryItem
 }
 
-const SidebarItem = ({ item }: SidebarItemProps) => {
-    const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
-        id: item.id,
-        data: {
-            origin: 'sidebar',
-            type: item.type,
-            title: item.label,
-            icon: item.icon
-        }
-    });
+interface SidebarItemProps {
+    itemKey: string;
+    def: any; // NodeRegistryItem
+    onDragStart: (type: any, e: any) => void;
+}
+
+const SidebarItem = ({ itemKey, def, onDragStart }: SidebarItemProps) => {
+    // const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ ... }); 
+    const isDragging = false;
+
+    const handlePointerDown = (e: React.PointerEvent) => {
+        // e.preventDefault(); // Might block click? 
+        // e.stopPropagation();
+        onDragStart(def.type, e);
+    };
 
     return (
         <div
-            ref={setNodeRef}
-            {...listeners}
-            {...attributes}
+            // ref={setNodeRef}
+            // {...listeners}
+            // {...attributes}
+            onPointerDown={handlePointerDown}
             className={cn(
                 "flex items-center gap-2.5 px-3 py-2 rounded-[10px] transition-all duration-150",
                 "menu-item-hover",
-                "cursor-grab active:cursor-grabbing",
+                "pointer-events-auto cursor-grab active:cursor-grabbing select-none", // Ensure pointer events & No Select
                 isDragging && "opacity-50"
             )}
         >
             <div className="w-7 h-7 rounded-[8px] bg-surface-muted flex items-center justify-center flex-shrink-0">
-                <Icon data={item.icon} size={16} className="text-foreground/70" />
+                <Icon data={def.icon} size={16} className="text-foreground/70" />
             </div>
-            <Text className="text-foreground/90 text-[13px] font-medium sidebar-label">
-                {item.label}
-            </Text>
+            <div className="flex flex-col min-w-0">
+                <Text className="text-foreground/90 text-[13px] font-medium sidebar-label truncate">
+                    {def.label}
+                </Text>
+                {def.description && (
+                    <Text className="text-foreground/50 text-[11px] truncate">
+                        {def.description}
+                    </Text>
+                )}
+            </div>
         </div>
     );
 };

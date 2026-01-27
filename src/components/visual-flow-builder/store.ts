@@ -1,33 +1,13 @@
 
 import { create } from 'zustand';
 import { FlowNode, FlowState, NodeType } from './types';
+import { applyIntent as applyIntentDomain } from './domain/FlowDomain';
+import { InteractionIntent } from './engine/InteractionEngine.types';
 
 // Initial Mock Data
-const initialNodes: Record<string, FlowNode> = {
-    'root': {
-        id: 'root',
-        type: 'start',
-        data: { title: 'Start', status: 'success' },
-        next: 'step-1'
-    },
-    'step-1': {
-        id: 'step-1',
-        type: 'action',
-        data: { title: 'Validate Model', description: 'Check required fields' },
-        next: 'step-2'
-    },
-    'step-2': {
-        id: 'step-2',
-        type: 'action',
-        data: { title: 'Process Data', description: 'Run transformations' },
-        next: 'end'
-    },
-    'end': {
-        id: 'end',
-        type: 'end',
-        data: { title: 'End' }
-    }
-};
+// Initial Mock Data (Clean State)
+// Initial Logic DSL (Pure, no System Nodes)
+const initialNodes: Record<string, FlowNode> = {};
 
 interface VisualFlowStore extends FlowState {
     getNode: (id: string) => FlowNode | undefined;
@@ -42,11 +22,24 @@ interface VisualFlowStore extends FlowState {
     toggleGroupCollapse: (groupId: string) => void;
     addToGroup: (nodeId: string, groupId: string) => void;
     createGroupFromNodes: (nodeIds: string[]) => void;
+
+    // Updates
+    updateNodeData: (nodeId: string, data: Partial<any>) => void;
+
+    // Registry Mode
+    editorMode: 'hr' | 'loyalty' | 'crm' | 'general';
+    setEditorMode: (mode: 'hr' | 'loyalty' | 'crm' | 'general') => void;
+    // Semantic Action
+    insertNode: (anchor: any, type: NodeType) => void;
+    applyIntent: (intent: InteractionIntent) => void;
 }
 
 export const useFlowStore = create<VisualFlowStore>((set, get) => ({
     nodes: initialNodes,
-    rootId: 'root',
+    rootId: undefined,
+    editorMode: 'hr', // Default to HR for now
+
+    setEditorMode: (mode) => set({ editorMode: mode }),
 
     getNode: (id) => get().nodes[id],
 
@@ -278,6 +271,43 @@ export const useFlowStore = create<VisualFlowStore>((set, get) => ({
 
             console.log('STORE: createGroupFromNodes', nodeIds, 'new group:', groupId);
             return { nodes };
+        });
+    },
+
+    updateNodeData: (nodeId, data) => {
+        set((state) => {
+            const node = state.nodes[nodeId];
+            if (!node) return state;
+
+            return {
+                nodes: {
+                    ...state.nodes,
+                    [nodeId]: {
+                        ...node,
+                        data: { ...node.data, ...data }
+                    }
+                }
+            };
+        });
+    },
+
+    // SEMANTIC INSERTION
+    insertNode: (anchor: any, type: NodeType) => {
+        // Map legacy arguments to Intent
+        const intent: InteractionIntent = {
+            type: 'INSERT',
+            nodeType: type,
+            target: anchor as any // Trust the anchor is Meta compatible
+        };
+        // Dispatch Intent
+        get().applyIntent(intent);
+    },
+
+    // INTENT ACTION (The Frozen Standard)
+    applyIntent: (intent) => {
+        set((state) => {
+            const { nodes: newNodes, rootId: newRootId } = applyIntentDomain(state.nodes, state.rootId, intent);
+            return { nodes: newNodes, rootId: newRootId };
         });
     }
 }));

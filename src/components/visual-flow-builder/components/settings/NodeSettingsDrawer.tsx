@@ -46,6 +46,32 @@ export const NodeSettingsDrawer = ({
     // Data Sync
     useEffect(() => {
         if (open && nodeId) {
+            // Check for Virtual Branch ID
+            if (nodeId.includes('::branch::')) {
+                const [parentId, , branchId] = nodeId.split('::');
+                const parent = getNode(parentId);
+                if (parent && parent.branches) {
+                    const branch = parent.branches.find(b => b.id === branchId);
+                    if (branch) {
+                        // Create Virtual Node for Settings
+                        setActiveNode({
+                            id: nodeId,
+                            type: 'branch-config', // Virtual Type
+                            data: {
+                                title: branch.label,
+                                description: 'Настройка ветки условия',
+                                parentId,
+                                branchId,
+                                // Copy generic settings if needed
+                            }
+                        } as any);
+                        setHeaderTitle(branch.label);
+                        return;
+                    }
+                }
+            }
+
+            // Standard Node
             const node = getNode(nodeId);
             setActiveNode(node);
             if (node) {
@@ -56,7 +82,25 @@ export const NodeSettingsDrawer = ({
 
     // Save Title on Blur
     const handleTitleBlur = () => {
-        if (nodeId && activeNode && headerTitle !== activeNode.data.title) {
+        if (!nodeId || !activeNode) return;
+
+        // Virtual Branch Save
+        if (activeNode.type === 'branch-config' && headerTitle !== activeNode.data.title) {
+            const { parentId, branchId } = activeNode.data;
+            const parent = getNode(parentId);
+            if (parent && parent.branches) {
+                const newBranches = parent.branches.map(b =>
+                    b.id === branchId ? { ...b, label: headerTitle } : b
+                );
+                onSave(parentId, { branches: newBranches });
+                // Update local state to reflect change
+                setActiveNode({ ...activeNode, data: { ...activeNode.data, title: headerTitle } });
+            }
+            return;
+        }
+
+        // Standard Node Save
+        if (headerTitle !== activeNode.data.title) {
             onSave(nodeId, { title: headerTitle });
         }
     };
@@ -96,6 +140,7 @@ export const NodeSettingsDrawer = ({
                         // NO SHADOWS as requested
                         "overflow-hidden"
                     )}
+                    onPointerDown={(e) => e.stopPropagation()}
                 >
                     {/* Header: Ultra-Compact */}
                     <div className="flex flex-col px-4 py-3 border-b border-white/5 shrink-0 gap-1 bg-[#18181B]">

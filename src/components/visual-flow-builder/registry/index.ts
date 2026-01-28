@@ -41,9 +41,9 @@ export interface NodeDefinition {
 
     // UI Behavior
     canDrag?: boolean;
-    canDrag?: boolean;
     hasSettings?: boolean;
     canAddBranch?: boolean;
+    canCollapse?: boolean;
 
     // Content Overrides (Dynamic Text)
     getTitle?: (data: any) => string;

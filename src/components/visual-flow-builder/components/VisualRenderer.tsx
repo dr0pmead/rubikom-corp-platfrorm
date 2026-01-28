@@ -29,6 +29,9 @@ const SYNC_TRANSITION = {
     mass: 1
 };
 
+// Memoized hook for selection performance
+const useIsSelected = (id: string) => useFlowStore(state => state.selectedNodeIds.includes(id));
+
 const RouteLayer = memo(({ paths, buses }: { paths: RenderPathState[], buses: LayoutBus[] }) => {
     return (
         <svg
@@ -70,9 +73,9 @@ const RouteLayer = memo(({ paths, buses }: { paths: RenderPathState[], buses: La
                         }}
                         d={path.d}
                         fill="none"
-                        stroke="#9ca3af"
+                        stroke="var(--flow-line-color)"
                         strokeWidth="2"
-                        className="dark:stroke-zinc-600"
+                        // className="dark:stroke-zinc-600" // REMOVED: Using theme variable instead
                         strokeLinejoin="round"
                         strokeLinecap="round"
                     />
@@ -89,7 +92,8 @@ const VisualNodeComponent = memo((props: {
     onInlineRename?: (id: string, newTitle: string) => void;
     onOpenSettings?: (id: string) => void;
 }) => {
-    const { nodeState, onNodePointerDown } = props;
+    const { nodeState, onNodePointerDown, onOpenSettings } = props;
+    const isSelected = useIsSelected(nodeState.id); // Valid hook usage since VisualNodeComponent is a component
 
     const flowNode: FlowNode = {
         id: nodeState.id,
@@ -101,7 +105,7 @@ const VisualNodeComponent = memo((props: {
     if (nodeState.type === 'branch-delete') {
         return (
             <motion.div
-                className="absolute flex items-center justify-center pointer-events-auto bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-full shadow-sm z-30 cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-700 hover:border-zinc-300 dark:hover:border-zinc-600 transition-colors group"
+                className="absolute flex items-center justify-center pointer-events-auto bg-[var(--color-surface)] border border-[var(--flow-line-color)] rounded-full shadow-sm z-30 cursor-pointer hover:bg-[var(--surface-hover)] transition-colors group"
                 style={{
                     left: nodeState.next.x,
                     top: nodeState.next.y,
@@ -120,12 +124,14 @@ const VisualNodeComponent = memo((props: {
                 }}
             >
                 {/* Minus Icon */}
-                <svg width="8" height="2" viewBox="0 0 8 2" fill="currentColor" className="text-zinc-400 group-hover:text-zinc-600 dark:group-hover:text-zinc-300">
+                <svg width="8" height="2" viewBox="0 0 8 2" fill="currentColor" className="text-[var(--flow-node-text-secondary)] group-hover:text-red-500">
                     <rect width="8" height="2" rx="1" />
                 </svg>
             </motion.div>
         );
     }
+
+
 
     // Special Case: Condition Values (Internal Logic) OR No Animation flag
     if (nodeState.type === 'condition-value' || !nodeState.animate) {
@@ -133,9 +139,17 @@ const VisualNodeComponent = memo((props: {
             <motion.div
                 // CRITICAL LAYOUT FIX: No LayoutId. Strict absolute positioning.
                 className={cn(
-                    "absolute flex items-center justify-center px-2 py-1 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-md shadow-sm text-xs font-semibold z-20",
-                    "text-zinc-600 dark:text-zinc-300 pointer-events-auto cursor-pointer hover:border-blue-500"
+                    "absolute flex items-center justify-center px-2 py-1 bg-[var(--color-surface)] border border-[var(--flow-line-color)] rounded-md shadow-sm text-xs font-semibold z-20",
+                    "text-[var(--flow-node-text-secondary)] pointer-events-auto cursor-pointer hover:border-blue-500",
+                    "hover:scale-105 active:scale-95 transition-transform" // Add click feedback
                 )}
+                onClick={(e) => {
+                    e.stopPropagation();
+                    if (nodeState.data?.parentNodeId && nodeState.data?.branchId) {
+                        // Pass Composite ID to define we are editing a SPECIFIC BRANCH
+                        onOpenSettings && onOpenSettings(`${nodeState.data.parentNodeId}::branch::${nodeState.data.branchId}`);
+                    }
+                }}
                 style={{
                     left: nodeState.next.x,
                     top: nodeState.next.y,
@@ -144,10 +158,8 @@ const VisualNodeComponent = memo((props: {
                     marginLeft: 0,
                     marginTop: 0
                 }}
-                // Fade only
                 initial={{ opacity: 0, scale: 0.8 }}
                 animate={{ opacity: 1, scale: 1 }}
-                // EXIT ANIMATION (Match others)
                 exit={{
                     opacity: 0,
                     scale: 0.8,
@@ -156,7 +168,7 @@ const VisualNodeComponent = memo((props: {
                 transition={{ duration: 0.2 }}
             >
                 {nodeState.data?.label || 'Value'}
-            </motion.div>
+            </motion.div >
         );
     }
 
@@ -171,14 +183,34 @@ const VisualNodeComponent = memo((props: {
         e.preventDefault();
 
         const nodeId = nodeState.id;
-        const startX = e.clientX;
-        const startY = e.clientY;
 
-        const timeoutId = setTimeout(() => {
-            onNodePointerDown(nodeId, { x: startX, y: startY }, { x: 0, y: 0 });
-        }, 150);
+        // SELECTION LOGIC
+        const store = useFlowStore.getState();
+        // If Shift/Ctrl -> Add to selection
+        if (e.shiftKey || e.ctrlKey || e.metaKey) {
+            store.addToSelection([nodeId]);
+        } else {
+            // If already selected, do not Deselect others yet (might be drag-multi)
+            // If NOT selected, Select Single
+            if (!store.selectedNodeIds.includes(nodeId)) {
+                store.selectNodes([nodeId]);
+            }
+        }
 
-        const cancel = () => clearTimeout(timeoutId);
+        // PRECISE DRAG OFFSET (Visual Stickiness)
+        // Get the visual element's rect to calculate where we grabbed it relative to Top-Left
+        const currentTarget = e.currentTarget as HTMLElement;
+        const rect = currentTarget.getBoundingClientRect();
+        const offsetX = e.clientX - rect.left;
+        const offsetY = e.clientY - rect.top;
+
+        // IMMEDIATE DRAG START (Apple Style - No Delay)
+        onNodePointerDown(nodeId, { x: e.clientX, y: e.clientY }, { x: offsetX, y: offsetY });
+        useFlowStore.getState().setIsDragging(true);
+
+        const cancel = () => {
+            useFlowStore.getState().setIsDragging(false);
+        };
         window.addEventListener('pointerup', cancel, { once: true });
         window.addEventListener('pointercancel', cancel, { once: true });
     };
@@ -187,7 +219,7 @@ const VisualNodeComponent = memo((props: {
     return (
         <motion.div
             // NO layoutId
-            className="absolute z-20 flow-node-wrapper"
+            className="absolute z-20 flow-node-wrapper pointer-events-auto"
 
             // Initial State: From Prev
             initial={{
@@ -233,7 +265,9 @@ const VisualNodeComponent = memo((props: {
                     canDrag={!isStartEnd}
                     onDelete={props.onDelete}
                     onInlineRename={props.onInlineRename}
+                    onInlineRename={props.onInlineRename}
                     onOpenSettings={props.onOpenSettings}
+                    selected={isSelected} // Pass down selection
                 />
             </div>
         </motion.div>

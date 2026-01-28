@@ -40,6 +40,7 @@ const DEFAULTS: NodeDefinition[] = [
         bgColor: 'rgba(59, 130, 246, 0.1)',
         hasSettings: false,
         canAddBranch: true,
+        canCollapse: true,
     },
     {
         type: 'loop',
@@ -48,6 +49,7 @@ const DEFAULTS: NodeDefinition[] = [
         icon: ArrowRotateRight,
         color: 'var(--flow-node-text-secondary)',
         bgColor: 'var(--surface-muted)',
+        canCollapse: true,
     },
     {
         type: 'group',
@@ -56,6 +58,35 @@ const DEFAULTS: NodeDefinition[] = [
         icon: LayoutList,
         color: 'var(--flow-node-text-secondary)',
         bgColor: 'var(--surface-muted)',
+        bgColor: 'var(--surface-muted)',
+    },
+    // Internal: Condition Value Badge (Needs definition for fallback, though effectively handled by parent)
+    {
+        type: 'condition-value',
+        group: 'logic',
+        title: 'Branch Value',
+        icon: Diamond,
+        color: '#3B82F6',
+        bgColor: 'var(--surface-muted)',
+    },
+    // Virtual: Branch Configuration (Opened via settings)
+    {
+        type: 'branch-config',
+        group: 'logic',
+        title: 'Настройка ветки',
+        icon: Diamond, // Or GitFork?
+        color: '#F59E0B',
+        bgColor: 'var(--surface-muted)',
+        hasSettings: true,
+        settings: {
+            schema: {
+                fields: [
+                    // We can add specific branch settings here later (e.g. valid values)
+                    // Title is handled by header. 
+                    { key: 'description', type: 'string', label: 'Примечание', placeholder: 'Описание логики ветки...' }
+                ]
+            }
+        }
     }
 ];
 

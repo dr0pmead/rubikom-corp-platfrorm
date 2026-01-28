@@ -94,9 +94,14 @@ export const calculateIntent = (
         };
     }
 
-    if (state.mode === 'DRAGGING_NODE' && state.draggedNodeId) {
+    if ((state.mode === 'DRAGGING_NODE' || state.mode === 'DRAGGING_SELECTION') && state.draggedNodeId) {
         // Prevent moving node to itself or immediate neighbor (optimization)
         if (targetAnchor.meta.parentNodeId === state.draggedNodeId) return null;
+
+        // If Multi-Selection, also prevent dropping on any of the selected nodes
+        if (state.mode === 'DRAGGING_SELECTION' && state.selectedNodeIds?.includes(targetAnchor.meta.parentNodeId!)) {
+            return null;
+        }
 
         return {
             type: 'MOVE',

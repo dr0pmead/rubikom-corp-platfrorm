@@ -22,7 +22,9 @@ export type InteractionMode =
     | 'DRAGGING_PALETTE'   // Dragging a new node type from the palette
     | 'DRAGGING_NODE'      // Dragging an existing node (Live Reorder)
     | 'MENU_OPEN'          // Context menu or Insert menu open
-    | 'COMMITTING';        // Async operation in progress
+    | 'COMMITTING'         // Async operation in progress
+    | 'DRAGGING_SELECTION' // Dragging a selection box
+    | 'SELECTING';         // Box Selection
 
 export interface InteractionState {
     mode: InteractionMode;
@@ -36,6 +38,16 @@ export interface InteractionState {
     currentPointer?: { x: number; y: number }; // Local logic coordinates
     screenPointer?: { x: number; y: number };  // Screen visual coordinates
     dragOffset?: { x: number; y: number };     // Offset from mouse to node top-left (screen)
+
+    // Selection Context
+    selectionBox?: {
+        startX: number;
+        startY: number;
+        currentX: number;
+        currentY: number;
+    };
+    selectedNodeIds?: string[]; // Temp selection during drag
+    initialNodePositions?: Record<string, { x: number; y: number }>; // For "Fly-In" animation
 }
 
 // --- PREVIEW STATE ---

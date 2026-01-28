@@ -11,6 +11,8 @@ import { RenderStateManager } from '../engine/RenderStateManager';
 
 import { NodeSettingsDrawer } from './settings/NodeSettingsDrawer';
 import { ContextNodeMenu } from './ContextNodeMenu';
+import { SelectionOverlay } from './SelectionOverlay';
+import { cn } from '@/lib/utils';
 
 // Helper for clamping
 const clamp = (val: number, min: number, max: number) => Math.min(Math.max(val, min), max);
@@ -62,6 +64,37 @@ export const FlowCanvas = ({ engine }: { engine: any }) => {
 
 
 
+
+    // Keyboard Shortcuts (Delete to remove selection, Escape to clear)
+    useEffect(() => {
+        const onKeyDown = (e: KeyboardEvent) => {
+            const activeEl = document.activeElement;
+            const isInput = activeEl?.tagName === 'INPUT' || activeEl?.tagName === 'TEXTAREA' || activeEl?.isContentEditable;
+
+            if (isInput) return;
+
+            // DELETE / BACKSPACE
+            if (e.key === 'Delete' || e.key === 'Backspace') {
+                const selectedIds = useFlowStore.getState().selectedNodeIds;
+                if (selectedIds.length > 0) {
+                    selectedIds.forEach(id => useFlowStore.getState().deleteNode(id));
+                    useFlowStore.getState().clearSelection();
+                }
+            }
+
+            // ESCAPE -> Clear Selection
+            if (e.key === 'Escape') {
+                useFlowStore.getState().clearSelection();
+                // Also close context menu or settings if open? 
+                // Settings is managed by settingsNodeId props.
+                setSettingsNodeId(null);
+                setContextMenu(null);
+            }
+        };
+
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, []);
 
 
     const updateConstraints = () => {
@@ -248,6 +281,12 @@ export const FlowCanvas = ({ engine }: { engine: any }) => {
         };
     }, [engine.interactionState.mode, engine.handleMove, engine.commit]);
 
+    // --- SYNC INTERACTION STATE TO STORE (Global Hover Block) ---
+    useEffect(() => {
+        const isDragging = engine.interactionState.mode !== 'IDLE';
+        useFlowStore.getState().setIsDragging(isDragging);
+    }, [engine.interactionState.mode]);
+
     // --- RENDER STATE MANAGER INTEGRATION ---
     // We compute the RenderState here to bridge the gap between LayoutEngine (Logic) and VisualRenderer (UI)
     const [renderState, setRenderState] = useState<import('../engine/RenderState.types').RenderState>({
@@ -274,10 +313,60 @@ export const FlowCanvas = ({ engine }: { engine: any }) => {
     return (
         <div
             ref={containerRef}
-            className="w-full h-full bg-[#f5f5f5] dark:bg-background relative overflow-hidden touch-none select-none cursor-default active:cursor-grabbing"
+            className={cn(
+                "w-full h-full bg-[#f5f5f5] dark:bg-background relative overflow-hidden touch-none select-none",
+                engine.interactionState.mode === 'IDLE' ? "cursor-default pointer-events-auto" : "cursor-grabbing"
+            )}
             onPointerDown={(e) => {
+                // If interacting with nodes, let them handle it
                 if ((e.target as HTMLElement).closest('.flow-node-entity')) return;
-                dragControls.start(e);
+
+                // CHECK MODE:
+                // Ctrl or Command + Drag = SELECTION
+                // Left Click default = PAN (DragControls)
+
+                const isSelection = e.ctrlKey || e.metaKey;
+
+                if (isSelection) {
+                    // Start Box Selection
+                    // 1. Get container rect
+                    const rect = containerRef.current!.getBoundingClientRect();
+                    // 2. Relative to container
+                    const screenX = e.clientX - rect.left;
+                    const screenY = e.clientY - rect.top;
+                    // 3. World
+                    const currentZoom = zoom.get();
+                    const currentPanX = x.get();
+                    const currentPanY = y.get();
+
+                    const worldX = (screenX - currentPanX) / currentZoom;
+                    const worldY = (screenY - currentPanY) / currentZoom;
+
+                    engine.startSelection({ x: worldX, y: worldY });
+                }
+
+                // If NOT selecting, we default to Pan (unless otherwise intercepted)
+                // Actually we just want the opposite:
+                const isPan = !isSelection;
+
+                if (isPan) {
+                    dragControls.start(e);
+
+                    // DESELECT if simple click on canvas?
+                    // We only know it's a click if no drag happens.
+                    // But here we are at PointerDown.
+                    // Let's rely on standard behavior:
+                    // If simply Left Click (Pan) but we don't move much -> It's a click.
+                    // BUT for "Canvas Click -> Deselect", we can do it on Click/MouseUp event on Window if no drag occurred.
+
+                    // Actually, easiest way: if we start a pan without Shift, we might be clicking empty space.
+                    // If we want "Click Empty Space = Deselect":
+                    // We can check e.button === 0 (Left).
+                    if (e.button === 0 && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
+                        useFlowStore.getState().clearSelection();
+                    }
+
+                }
             }}
         >
             <motion.div
@@ -348,6 +437,13 @@ export const FlowCanvas = ({ engine }: { engine: any }) => {
                     interactionState={engine.interactionState}
                     previewState={engine.previewState}
                     onSlotClick={handleSlotClick}
+                    activeSlotId={contextMenu?.slot.id}
+                />
+
+                {/* SELECTION BOX (Visual Overlay) */}
+                <SelectionOverlay
+                    isActive={engine.interactionState.mode === 'SELECTING'}
+                    selectionBox={engine.interactionState.selectionBox}
                 />
 
                 {/* CONTEXT MENU (INSIDE ZOOMED CONTAINER) */}

@@ -40,6 +40,68 @@ export const useInteractionEngine = (
     const startDragNode = useCallback((nodeId: string, event: React.PointerEvent, offset?: { x: number, y: number }) => {
         event.stopPropagation();
 
+        // CHECK IF MULTI-SELECTION
+        const selectedIds = useFlowStore.getState().selectedNodeIds;
+        const isMultiSelection = selectedIds.includes(nodeId) && selectedIds.length > 1;
+
+        if (isMultiSelection) {
+            // MULTI-DRAG MODE (Apple Style)
+            // 0. CAPTURE POSITIONS (For "Fly-In" Animation)
+            // We calculate offset relative to the Handle Node (which is under cursor)
+            const handleNodePos = currentLayout.visualNodes.find(n => n.id === nodeId);
+            const initialNodePositions: Record<string, { x: number; y: number }> = {};
+
+            if (handleNodePos) {
+                selectedIds.forEach(id => {
+                    const pos = currentLayout.visualNodes.find(n => n.id === id);
+                    if (pos) {
+                        // Delta: Node Layout Pos - Handle Layout Pos
+                        // If scale is 1, this is screen pixel delta.
+                        // We ignore scale for now (assuming ~1), or it will just be a faster/slower fly-in.
+                        initialNodePositions[id] = {
+                            x: pos.x - handleNodePos.x,
+                            y: pos.y - handleNodePos.y
+                        };
+                    }
+                });
+            }
+
+            // 1. LIFT: Detach ALL selected nodes from the temporary graph
+            let tempNodes = { ...nodes };
+            let tempRootId = rootId;
+
+            selectedIds.forEach(selectedId => {
+                // Handle Root Lift
+                if (tempRootId === selectedId) {
+                    tempRootId = tempNodes[selectedId]?.next;
+                }
+                // Detach (Unlink from parents)
+                tempNodes = detachNode(tempNodes, selectedId);
+                // Remove (Exclude from layout)
+                delete tempNodes[selectedId];
+            });
+
+            // 2. Re-Layout the "Background" (Gaps Close Up)
+            const semanticGraph = buildGraph(tempNodes, tempRootId);
+            const liftedLayout = calculateLayout(semanticGraph.entryNodeId, semanticGraph.nodes);
+            setFrozenLayout(liftedLayout);
+
+            // 3. Enter Interaction Mode
+            setInteraction({
+                mode: 'DRAGGING_SELECTION',
+                draggedNodeId: nodeId, // The "Handle" node
+                initialPointer: { x: event.clientX, y: event.clientY },
+                dragOffset: offset || { x: 0, y: 0 },
+                screenPointer: { x: event.clientX, y: event.clientY },
+                currentPointer: { x: 0, y: 0 },
+                selectedNodeIds: selectedIds,
+                initialNodePositions // Store for DragProxy animation
+            });
+
+            // Layout is frozen, nodes disappear from canvas, Proxy takes over.
+            return;
+        }
+
         // 1. LIFT: Determine new Root if we are lifting the current Root
         let tempRootId = rootId;
         const node = nodes[nodeId];
@@ -96,6 +158,20 @@ export const useInteractionEngine = (
         });
     }, [currentLayout]);
 
+    // START BOX SELECTION
+    const startSelection = useCallback((worldPointer: { x: number, y: number }) => {
+        setInteraction({
+            mode: 'SELECTING',
+            selectionBox: {
+                startX: worldPointer.x,
+                startY: worldPointer.y,
+                currentX: worldPointer.x,
+                currentY: worldPointer.y
+            },
+            selectedNodeIds: []
+        });
+    }, []);
+
     const handleMove = useCallback((localX: number, localY: number, screenX: number, screenY: number, anchors: LayoutAnchor[]) => {
         const state = interactionRef.current;
         if (state.mode === 'IDLE') return;
@@ -108,11 +184,30 @@ export const useInteractionEngine = (
 
         // A. Hit Test (Use LOCAL coords)
         // CRITICAL CHANGE: Use anchors from PREVIEW state if available (the lifted layout), 
+        // A. Hit Test (Use LOCAL coords)
+        // CRITICAL CHANGE: Use anchors from PREVIEW state if available (the lifted layout), 
         // otherwise current. We want to hit test against the "stable" background.
 
+        if (state.mode === 'SELECTING' && state.selectionBox) {
+            setInteraction(prev => ({
+                ...prev,
+                selectionBox: {
+                    ...prev.selectionBox!,
+                    currentX: localX,
+                    currentY: localY
+                }
+            }));
+            // Selection logic computed in FlowCanvas or here? Better here if we have layout.
+            // But layout is in props.
+            return;
+        }
+
         let targetAnchors = anchors;
-        if (state.mode === 'DRAGGING_NODE' && previewState.previewDSL) {
+        if ((state.mode === 'DRAGGING_NODE' || state.mode === 'DRAGGING_SELECTION') && previewState.previewDSL) {
             targetAnchors = previewState.previewDSL.anchors;
+        } else if (state.mode === 'DRAGGING_SELECTION') {
+            // If dragging selection, we haven't lifted/previewed anything (we use current layout)
+            targetAnchors = anchors;
         }
 
         const closestSlot = findClosestSlot(localX, localY, targetAnchors);
@@ -153,6 +248,48 @@ export const useInteractionEngine = (
         // Prevent committing if not dragging
         if (interactionRef.current.mode === 'IDLE') return;
 
+        // COMMIT SELECTION
+        if (interactionRef.current.mode === 'SELECTING') {
+            const { selectionBox } = interactionRef.current;
+            if (selectionBox) {
+                // Determine selected nodes
+                const x1 = Math.min(selectionBox.startX, selectionBox.currentX);
+                const x2 = Math.max(selectionBox.startX, selectionBox.currentX);
+                const y1 = Math.min(selectionBox.startY, selectionBox.currentY);
+                const y2 = Math.max(selectionBox.startY, selectionBox.currentY);
+
+                const selectedIds = currentLayout.visualNodes
+                    .filter(node => {
+                        const nx1 = node.x;
+                        const ny1 = node.y;
+                        const nx2 = node.x + node.width;
+                        const ny2 = node.y + node.height;
+
+                        return (x1 < nx2 && x2 > nx1 && y1 < ny2 && y2 > ny1);
+                    })
+                    .map(n => n.id);
+
+                useFlowStore.getState().selectNodes(selectedIds);
+            }
+            cancel();
+            return;
+        }
+
+        // COMMIT SELECTION DRAG (Multi-Node Move)
+        if (interactionRef.current.mode === 'DRAGGING_SELECTION') {
+            console.log('📦 COMMIT SELECTION: Checking...', { activeSlot: previewState.activeSlotId, selected: interactionRef.current.selectedNodeIds, intentTarget: currentIntent?.target });
+
+            if (previewState.activeSlotId && currentIntent?.target) {
+                console.log('🚀 MOVING SELECTION TO:', currentIntent.target);
+                useFlowStore.getState().moveNodes(interactionRef.current.selectedNodeIds || [], currentIntent.target);
+                useFlowStore.getState().clearSelection();
+            } else {
+                console.warn('⚠️ COMMIT SELECTION FAILED: No Active Slot or Intent target missing');
+            }
+            cancel();
+            return;
+        }
+
         if (currentIntent) {
             console.log('✅ COMMIT DISPATCHED:', currentIntent);
 
@@ -167,17 +304,20 @@ export const useInteractionEngine = (
             // "The Moment of Truth": We send the exact same intent to the store
             applyIntentToStore(finalIntent);
         } else {
-            console.warn('❌ COMMIT CALLED BUT NO INTENT');
+            // Only warn if NOT selecting (since commit is called on mouseup for selection too)
+            if (interactionRef.current.mode !== 'SELECTING') {
+                console.warn('❌ COMMIT CALLED BUT NO INTENT');
+            }
         }
         cancel();
-    }, [currentIntent, applyIntentToStore, cancel]);
+    }, [currentIntent, applyIntentToStore, cancel, currentLayout, previewState]);
 
 
     // --- 4. OUTPUT ---
 
     // STRICT UX RULE: While dragging, the Graph is FROZEN.
     const finalLayout = useMemo(() => {
-        if (interaction.mode === 'DRAGGING_NODE' || interaction.mode === 'DRAGGING_PALETTE') {
+        if (interaction.mode === 'DRAGGING_NODE' || interaction.mode === 'DRAGGING_PALETTE' || interaction.mode === 'DRAGGING_SELECTION') {
             return frozenLayout || currentLayout;
         }
         return currentLayout;
@@ -193,6 +333,8 @@ export const useInteractionEngine = (
         // Actions
         startDragNode,
         startDragPalette,
+        startSelection,
+        handleMove,
         handleMove,
         commit,
         cancel

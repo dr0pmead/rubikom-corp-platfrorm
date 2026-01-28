@@ -1,7 +1,7 @@
 
 import { create } from 'zustand';
 import { FlowNode, FlowState, NodeType } from './types';
-import { applyIntent as applyIntentDomain } from './domain/FlowDomain';
+import { applyIntent as applyIntentDomain, detachNode, insertNodeAtAnchor } from './domain/FlowDomain';
 import { InteractionIntent } from './engine/InteractionEngine.types';
 
 // Initial Mock Data
@@ -34,10 +34,23 @@ interface VisualFlowStore extends FlowState {
     addToGroup: (nodeId: string, groupId: string) => void;
     createGroupFromNodes: (nodeIds: string[]) => void;
     addBranch: (nodeId: string) => void;
+    addBranch: (nodeId: string) => void;
     removeBranch: (nodeId: string, branchId: string) => void;
+    toggleCollapse: (nodeId: string) => void; // Generic collapse for any node
+
 
     // Updates
     updateNodeData: (nodeId: string, data: Partial<any>) => void;
+
+    // UI State
+    isDragging: boolean;
+    setIsDragging: (isDragging: boolean) => void;
+
+    // Selection
+    selectedNodeIds: string[];
+    selectNodes: (ids: string[]) => void;
+    addToSelection: (ids: string[]) => void;
+    clearSelection: () => void;
 
     // Registry Mode (Business Domain)
     domainMode: 'hr' | 'loyalty' | 'crm' | 'general';
@@ -51,11 +64,23 @@ interface VisualFlowStore extends FlowState {
     // Semantic Action
     insertNode: (anchor: any, type: NodeType) => void;
     applyIntent: (intent: InteractionIntent) => void;
+    moveNodes: (ids: string[], target: any) => void;
 }
 
 export const useFlowStore = create<VisualFlowStore>((set, get) => ({
     nodes: initialNodes,
     rootId: 'root',
+    isDragging: false,
+
+    isDragging: false,
+    selectedNodeIds: [],
+
+    setIsDragging: (isDragging) => set({ isDragging }),
+    selectNodes: (ids) => set({ selectedNodeIds: ids }),
+    addToSelection: (ids) => set((state) => ({
+        selectedNodeIds: [...new Set([...state.selectedNodeIds, ...ids])]
+    })),
+    clearSelection: () => set({ selectedNodeIds: [] }),
 
     // Default Configuration
     domainMode: 'hr',
@@ -347,8 +372,19 @@ export const useFlowStore = create<VisualFlowStore>((set, get) => ({
             if (!node) return {};
 
             // Deep merge data if needed
-            const newData = { ...node.data, ...patch };
-            const nextNode = { ...node, data: newData };
+            // Deep merge data if needed
+            // FIX: Allow patching root properties (like branches) as well as data
+            // If patch contains 'data', merge it.
+            // If patch contains root keys (like 'branches'), merge them.
+
+            const { data: patchData, ...rootPatch } = patch;
+            const newData = { ...node.data, ...(patchData || {}) };
+
+            const nextNode = {
+                ...node,
+                ...rootPatch,
+                data: newData
+            };
 
             return {
                 nodes: { ...state.nodes, [id]: nextNode }
@@ -417,6 +453,73 @@ export const useFlowStore = create<VisualFlowStore>((set, get) => ({
             return {
                 nodes: { ...state.nodes, [nodeId]: nextNode }
             };
+        });
+    },
+
+    toggleCollapse: (nodeId) => {
+        set((state) => {
+            const node = state.nodes[nodeId];
+            if (!node) return state;
+
+            return {
+                nodes: {
+                    ...state.nodes,
+                    [nodeId]: {
+                        ...node,
+                        data: { ...node.data, isCollapsed: !node.data.isCollapsed }
+                    }
+                }
+            };
+        });
+    },
+
+    moveNodes: (ids, target) => {
+        set(state => {
+            let nextNodes = { ...state.nodes };
+            let nextRootId = state.rootId;
+            let currentTarget = { ...target };
+
+            console.log('🔄 STORE: moveNodes START', { ids, target });
+
+            // 1. Detach all nodes first (Safe Removal)
+            // We verify if we are moving the Root
+            ids.forEach(id => {
+                if (nextRootId === id) {
+                    const n = nextNodes[id];
+                    if (n) nextRootId = n.next || 'end'; // Fallback to end if empty? Or undefined.
+                }
+                // Use Domain Helper to safely unlink
+                nextNodes = detachNode(nextNodes, id);
+            });
+
+            // 2. Insert nodes sequentially
+            ids.forEach((id, index) => {
+                if (index === 0) {
+                    // First node goes to the Drop Target
+                    if (currentTarget.parentNodeId === 'system-start') {
+                        // Special Case: New Root
+                        const oldRoot = nextRootId;
+                        nextRootId = id;
+                        if (oldRoot && nextNodes[id]) {
+                            nextNodes[id] = { ...nextNodes[id], next: oldRoot };
+                        }
+                    } else {
+                        nextNodes = insertNodeAtAnchor(nextNodes, id, currentTarget);
+                    }
+                } else {
+                    // Subsequent nodes follow the previous one (Linear Chain)
+                    const prevId = ids[index - 1];
+                    const chainTarget = {
+                        parentNodeId: prevId,
+                        containerType: 'main',
+                        index: 0
+                    };
+                    nextNodes = insertNodeAtAnchor(nextNodes, id, chainTarget as any);
+                }
+            });
+
+            console.log('✅ STORE: moveNodes COMPLETE', { nextRootId });
+            return { nodes: nextNodes, rootId: nextRootId }; // Return updated state
         });
     }
 }));

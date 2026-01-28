@@ -152,7 +152,7 @@ export const applyIntent = (
             // Auto-populate structure
             if (intent.nodeType === 'condition' || intent.nodeType === 'switch') {
                 nextNodes[newNodeId].data.title = 'Условие';
-                nextNodes[newNodeId].branches = [{ id: 'true', label: 'Да' }, { id: 'false', label: 'Нет' }];
+                nextNodes[newNodeId].branches = [{ id: '1', label: 'Ветка 1' }, { id: '2', label: 'Ветка 2' }];
             } else if (intent.nodeType === 'loop') {
                 nextNodes[newNodeId].data.title = 'Цикл';
             }

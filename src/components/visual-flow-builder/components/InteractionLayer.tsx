@@ -9,13 +9,15 @@ interface InteractionLayerProps {
     interactionState: InteractionState;
     previewState: PreviewState;
     onSlotClick?: (e: React.MouseEvent, slot: LayoutAnchor) => void;
+    activeSlotId?: string;
 }
 
 export const InteractionLayer: React.FC<InteractionLayerProps> = ({
     anchors,
     interactionState,
     previewState,
-    onSlotClick
+    onSlotClick,
+    activeSlotId
 }) => {
     // User Request: Slots should be initially visible (always)
     // const isDragging = interactionState.mode === 'DRAGGING_NODE' || interactionState.mode === 'DRAGGING_PALETTE';
@@ -24,10 +26,10 @@ export const InteractionLayer: React.FC<InteractionLayerProps> = ({
     const slots = anchors.filter(a => a.type === 'slot' || a.type === 'merge' || (a.meta as any)?.isInteractive);
 
     return (
-        <div className="absolute inset-0 pointer-events-none z-10">
+        <div className="absolute inset-0 pointer-events-none z-30">
             <AnimatePresence>
                 {slots.map(slot => { // Always render slots
-                    const isActive = slot.id === previewState.activeSlotId;
+                    const isActive = slot.id === previewState.activeSlotId || slot.id === activeSlotId;
 
                     return (
                         <motion.div
@@ -51,7 +53,7 @@ export const InteractionLayer: React.FC<InteractionLayerProps> = ({
                                 top: slot.y,
                                 width: 10, // Slightly smaller base size
                                 height: 10,
-                                zIndex: 10
+                                zIndex: 30
                             }}
                             onClick={(e) => {
                                 e.stopPropagation();

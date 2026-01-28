@@ -1,4 +1,5 @@
 import React from 'react';
+import { motion } from 'framer-motion';
 import { useFlowStore } from '../store';
 import { InteractionState } from '../engine/InteractionEngine.types';
 import { NodeCard } from './NodeCard';
@@ -16,21 +17,97 @@ export const DragProxy = ({ interactionState }: DragProxyProps) => {
             : null
     );
 
-    // 2. Construct Proxy Node
-    let proxyNode: any = null;
+    // 2. Construct Proxy Content
+    let content: React.ReactNode = null;
 
     if (interactionState.mode === 'DRAGGING_NODE' && nodeFromStore) {
-        proxyNode = nodeFromStore;
-    } else if (interactionState.mode === 'DRAGGING_PALETTE' && interactionState.draggedNodeType) {
-        // Mock node for palette drag
-        proxyNode = {
+        content = (
+            <div className="shadow-2xl rounded-xl">
+                <NodeCard node={nodeFromStore} isOverlay={true} />
+            </div>
+        );
+    }
+    else if (interactionState.mode === 'DRAGGING_PALETTE' && interactionState.draggedNodeType) {
+        const mockNode = {
             id: 'palette-ghost',
             type: interactionState.draggedNodeType,
             data: { title: interactionState.draggedNodeType, isPreview: true }
         };
+        content = (
+            <div className="shadow-2xl rounded-xl">
+                <NodeCard node={mockNode} isOverlay={true} />
+            </div>
+        );
+    }
+    else if (interactionState.mode === 'DRAGGING_SELECTION' && interactionState.selectedNodeIds) {
+        // APPLE STYLE STACK
+        const count = interactionState.selectedNodeIds.length;
+        // Use the first 3 nodes for visual stack
+        const stackIds = interactionState.selectedNodeIds.slice(0, 3).reverse();
+        // Access positions
+        const initialPositions = interactionState.initialNodePositions || {};
+
+        content = (
+            <div className="relative">
+                {stackIds.map((id, index) => {
+                    const node = useFlowStore.getState().nodes[id];
+                    if (!node) return null;
+
+                    // Stack Logic
+                    const stackIndex = stackIds.length - 1 - index; // 0 is top
+                    const rotation = stackIndex === 0 ? 0 : stackIndex % 2 === 0 ? 3 : -3;
+                    const translateY = stackIndex * 4;
+                    const scale = 1 - (stackIndex * 0.05);
+
+                    // Animation Logic (Fly-In)
+                    // If we have an initial offset, start there and animate to 0 (stack center)
+                    const offset = initialPositions[id] || { x: 0, y: 0 };
+
+                    // We use Framer Motion for smooth "Fly to Stack"
+                    // The Handle (stackIndex 0) usually has offset 0,0 anyway.
+                    // Others have large offsets.
+
+                    return (
+                        <motion.div
+                            key={id}
+                            initial={{ x: offset.x, y: offset.y, rotate: 0, scale: 1 }}
+                            animate={{
+                                x: 0,
+                                y: translateY, // Final visual offset in stack
+                                rotate: rotation,
+                                scale: scale
+                            }}
+                            transition={{
+                                type: "spring",
+                                stiffness: 300,
+                                damping: 25,
+                                mass: 0.8  // Lightweight feel
+                            }}
+                            className="absolute top-0 left-0 shadow-2xl rounded-xl border border-zinc-200 dark:border-zinc-700 bg-surface overflow-hidden w-[260px]"
+                            style={{
+                                zIndex: 10 - stackIndex,
+                                transformOrigin: 'bottom center'
+                            }}
+                        >
+                            <NodeCard node={node} isOverlay={true} />
+                        </motion.div>
+                    );
+                })}
+
+                {/* COUNT BADGE */}
+                <motion.div
+                    initial={{ scale: 0, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    transition={{ delay: 0.1, type: "spring" }}
+                    className="absolute -top-3 -right-3 z-50 bg-blue-600 text-white font-bold text-sm px-2.5 py-1 rounded-full shadow-md border-2 border-white dark:border-zinc-900 min-w-[28px] text-center"
+                >
+                    {count}
+                </motion.div>
+            </div>
+        );
     }
 
-    if (!proxyNode) return null;
+    if (!content) return null;
 
     // 3. Position Logic
     const { screenPointer, dragOffset } = interactionState;
@@ -38,9 +115,6 @@ export const DragProxy = ({ interactionState }: DragProxyProps) => {
     if (!screenPointer) return null;
 
     // Fixed Positioning (Screen Space)
-    // If we have a dragOffset, use it (top-left aligned with offset)
-    // If no dragOffset (palette), center on cursor
-
     const rawX = screenPointer.x - (dragOffset?.x || 0);
     const rawY = screenPointer.y - (dragOffset?.y || 0);
 
@@ -55,16 +129,11 @@ export const DragProxy = ({ interactionState }: DragProxyProps) => {
         zIndex: 9999, // Super High Z-Index
         width: 280, // Approximate width of a card
         transform: !dragOffset ? 'translate(-50%, -50%)' : 'none',
-        // Optional: Add drag shadow/opacity
-        opacity: 0.9,
-        scale: 1.05
     };
 
     return (
         <div style={style} className="drag-proxy-layer">
-            <div className="shadow-2xl rounded-xl">
-                <NodeCard node={proxyNode} isOverlay={true} />
-            </div>
+            {content}
         </div>
     );
 };

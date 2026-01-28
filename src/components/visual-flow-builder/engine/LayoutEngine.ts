@@ -77,6 +77,45 @@ const layoutNodeRecursive = (
 
     // --- LOGIC SWITCH ---
 
+    // 2.5 COLLAPSED STATE (Visual Short-Circuit)
+    if (node.data.isCollapsed && node.data.isCollapsed === true) {
+        // Render Mode: "group-collapsed"
+        // The NodeCard will render the "Collapsed Body" (Stub + Hint) below itself.
+        // We just need to reserve the vertical space so the NEXT node starts below it.
+
+        const collapsedBodyHeight = 32; // Sync with top-[32px]: Visual Bottom ~96px - Header 64px = 32px
+
+        // The Layout Engine assumes the NodeCard is at [nodeY, nodeBottomY].
+        // But visually it extends by 'collapsedBodyHeight'.
+        // So the "Virtual Exiting Point" is lower.
+
+        const exitY = nodeBottomY + collapsedBodyHeight;
+
+        // Next Anchor (after collapsed body)
+        // We add standard GAP_VERTICAL after the body.
+        const nextY = exitY + ctx.config.GAP_VERTICAL;
+
+        // No Visual Node created for placeholder! (NodeCard handles it)
+
+        // 1. Create Route from Body End -> Next Node Start
+        createRoute(ctx, `link-collapsed-${node.id}`, 'straight', [{ x: nodeX, y: exitY }, { x: nodeX, y: nextY }]);
+
+        // 2. Create Interactive Slot (Mid-point of gap)
+        const slotY = exitY + (ctx.config.GAP_VERTICAL / 2);
+        createAnchor(ctx, `slot-${node.id}`, 'slot', nodeX, slotY, node.id, 'linear-next', {
+            parentNodeId: node.id,
+            containerType: 'main',
+            isInteractive: true
+        });
+
+        const nextLayoutAnchor = createAnchor(ctx, `layout-collapsed-${node.id}`, 'virtual' as any, nodeX, nextY);
+
+        if (node.next) {
+            return layoutNodeRecursive(node.next, nextLayoutAnchor, ctx, new Set(visited));
+        }
+        return nextLayoutAnchor;
+    }
+
     if ((node.type === 'condition' || node.type === 'switch') && node.branches && node.branches.length > 0) {
         // --- CONDITION/SWITCH LOGIC ---
 
@@ -186,7 +225,7 @@ const layoutNodeRecursive = (
             // Visual: Badge
             const uniqueId = `val-node-${node.id}-${i}`;
             createVisualNode(ctx, uniqueId, uniqueId, valueAnchor.id, 'condition-value',
-                centerX - ctx.config.VALUE_NODE_WIDTH / 2, valueTopY, { label: branch.label },
+                centerX - ctx.config.VALUE_NODE_WIDTH / 2, valueTopY, { label: branch.label, parentNodeId: node.id, branchId: branch.id },
                 ctx.config.VALUE_NODE_WIDTH, ctx.config.VALUE_NODE_HEIGHT);
 
             // Level 4: Content Start (Strict Gap)

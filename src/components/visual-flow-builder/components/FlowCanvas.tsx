@@ -7,17 +7,19 @@ import { InteractionLayer } from './InteractionLayer';
 import { useInteractionEngine } from '../hooks/useInteractionEngine';
 import { calculateLayout } from '../engine/LayoutEngine';
 import { useFlowStore } from '../store';
+import { RenderStateManager } from '../engine/RenderStateManager';
+
+import { NodeSettingsDrawer } from './settings/NodeSettingsDrawer';
 
 // Helper for clamping
 const clamp = (val: number, min: number, max: number) => Math.min(Math.max(val, min), max);
 
-import { RenderState } from '../engine/RenderState.types';
-
-export const FlowCanvas = ({ engine, renderState }: { engine: any, renderState: RenderState }) => {
+export const FlowCanvas = ({ engine }: { engine: any }) => {
 
     const contentRef = useRef<HTMLDivElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
     const [constraints, setConstraints] = useState({ left: -2000, right: 2000, top: -2000, bottom: 2000 });
+    const [settingsNodeId, setSettingsNodeId] = useState<string | null>(null);
 
     // 1. STATE: Zoom is now a MotionValue for smooth animation
     const zoom = useMotionValue(1);
@@ -196,16 +198,11 @@ export const FlowCanvas = ({ engine, renderState }: { engine: any, renderState: 
             const worldX = (screenX - currentPanX) / currentZoom;
             const worldY = (screenY - currentPanY) / currentZoom;
 
-            // DEBUG: Trace coordinates and anchor count
-            // console.log(`[FlowCanvas] Move: World(${Math.round(worldX)}, ${Math.round(worldY)}) Anchors: ${engine.finalLayout.anchors.length}`);
-
             engine.handleMove(worldX, worldY, e.clientX, e.clientY, engine.finalLayout.anchors);
         };
 
         const onPointerUp = (e: PointerEvent) => {
-            if (engine.interactionState.mode !== 'IDLE') {
-                engine.commit();
-            }
+            engine.commit();
         };
 
         window.addEventListener('pointermove', onPointerMove);
@@ -219,10 +216,33 @@ export const FlowCanvas = ({ engine, renderState }: { engine: any, renderState: 
         };
     }, [engine.interactionState.mode, engine.handleMove, engine.commit]);
 
+    // --- RENDER STATE MANAGER INTEGRATION ---
+    // We compute the RenderState here to bridge the gap between LayoutEngine (Logic) and VisualRenderer (UI)
+    const [renderState, setRenderState] = useState<import('../engine/RenderState.types').RenderState>({
+        nodes: new Map(),
+        edges: new Map(),
+        paths: new Map()
+    });
+
+    // We use a ref to track previous state for transitions
+    const prevRenderStateRef = useRef<import('../engine/RenderState.types').RenderState | null>(null);
+
+    // Compute RenderState whenever finalLayout changes
+    useEffect(() => {
+        const rs = RenderStateManager.compute(
+            prevRenderStateRef.current,
+            engine.finalLayout,
+            { type: 'move' } // Context is simplified for now
+        );
+        prevRenderStateRef.current = rs;
+        setRenderState(rs);
+    }, [engine.finalLayout]);
+
+
     return (
         <div
             ref={containerRef}
-            className="w-full h-full bg-[#f5f5f5] dark:bg-background relative overflow-hidden touch-none select-none cursor-grab active:cursor-grabbing"
+            className="w-full h-full bg-[#f5f5f5] dark:bg-background relative overflow-hidden touch-none select-none cursor-default active:cursor-grabbing"
             onPointerDown={(e) => {
                 if ((e.target as HTMLElement).closest('.flow-node-entity')) return;
                 dragControls.start(e);
@@ -256,8 +276,8 @@ export const FlowCanvas = ({ engine, renderState }: { engine: any, renderState: 
                 />
 
                 <VisualRenderer
-                    renderState={renderState}
                     layoutResult={engine.finalLayout}
+                    renderState={renderState}
                     draggingNodeId={engine.interactionState.mode === 'DRAGGING_NODE' ? engine.interactionState.nodeId : null}
                     onNodePointerDown={(nodeId, pointer, offset) => {
                         // 1. Get Transform State
@@ -281,30 +301,12 @@ export const FlowCanvas = ({ engine, renderState }: { engine: any, renderState: 
                             preventDefault: () => { }
                         } as any;
 
-                        // 4. Pass WORLD Coordinates as the "Initial Position" if engine supports it,
-                        // OR ensure engine.startDragNode uses these to calculate initial offset.
-                        // Actually, engine.startDragNode usually accepts raw event and does the math?
-                        // Let's check InteractionEngine.
-                        // Ideally we pass the calculated World Position to override any assumptions.
-
-                        // For now, let's assume engine.startDragNode takes (nodeId, event, offset).
-                        // If we pass explicit world coordinates via the event?
-                        // No, let's just let the engine know the starting POINT in the correct system.
-
-                        // Fix: We pass the RAW screen pointer, but we MIGHT need to prime the engine
-                        // with the correct world position.
-
-                        // actually, the user says "it appears in top left".
-                        // This implies the engine sets node.x/y to 0,0.
-
-                        // Let's pass the WORLD coordinate as the "offset" or verify engine.
-                        // But wait, `offset` is usually hit-offset.
-
                         engine.startDragNode(nodeId, mockEvent, { x: 0, y: 0 });
-
-                        // CRITICAL: Immediately force a move update to snap to cursor?
                         engine.handleMove(worldX, worldY, pointer.x, pointer.y, engine.finalLayout.anchors);
                     }}
+                    onNodeDelete={useFlowStore((state) => state.deleteNode)}
+                    onNodeRename={(id, title) => useFlowStore.getState().updateNode(id, { title })}
+                    onNodeSettings={(id) => setSettingsNodeId(id)}
                 />
 
                 <InteractionLayer
@@ -313,6 +315,15 @@ export const FlowCanvas = ({ engine, renderState }: { engine: any, renderState: 
                     previewState={engine.previewState}
                 />
             </motion.div>
+
+            {/* SETTINGS DRAWER */}
+            <NodeSettingsDrawer
+                open={!!settingsNodeId}
+                nodeId={settingsNodeId}
+                getNode={(id) => useFlowStore.getState().nodes[id]}
+                onClose={() => setSettingsNodeId(null)}
+                onSave={(id, patch) => useFlowStore.getState().updateNode(id, patch)}
+            />
         </div>
     );
 };

@@ -7,98 +7,123 @@ import { Button, Icon } from "@gravity-ui/uikit";
 import { Xmark } from "@gravity-ui/icons";
 import { cn } from "@/lib/utils";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type { UserListItem } from "../UsersTable/types";
 import { UserOverviewTab } from "./UserOverviewTab";
 import { UserAccessTab } from "./UserAccessTab";
 import { UserHrTab } from "./UserHrTab";
+import { useUserDetailsStore, type UserDetailsTab } from "./store";
+import { AccessGate } from "@/components/auth/AccessGate";
+import { Permissions } from "@/lib/access/permissions";
 
-type UserDetailsTab = "overview" | "access" | "hr";
-
-export function UserDetailsDrawer({
-  open,
-  user,
-  onOpenChange,
-}: {
-  open: boolean;
-  user: UserListItem | null;
-  onOpenChange: (open: boolean) => void;
-}) {
-  const [tab, setTab] = useState<UserDetailsTab>("overview");
+export function UserDetailsDrawer() {
+  const { isOpen, selectedUser, activeTab, closeUser, setTab } = useUserDetailsStore();
   const [isTargetRoot, setIsTargetRoot] = useState(false);
 
   const title = useMemo(() => {
-    if (!user) return "";
-    const name = [user.lastName, user.firstName, user.middleName].filter(Boolean).join(" ");
-    return name || user.userId;
-  }, [user]);
+    if (!selectedUser) return "";
+    const name = [selectedUser.lastName, selectedUser.firstName, selectedUser.middleName].filter(Boolean).join(" ");
+    return name || selectedUser.userId;
+  }, [selectedUser]);
 
   return (
-    <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
+    <DialogPrimitive.Root open={isOpen} onOpenChange={(open) => !open && closeUser()}>
       <AnimatePresence>
-        {open ? (
+        {isOpen ? (
           <DialogPrimitive.Portal forceMount>
-            <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm" />
+            <DialogPrimitive.Overlay asChild>
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.2 }}
+                className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px]"
+              />
+            </DialogPrimitive.Overlay>
             <DialogPrimitive.Content asChild>
               <motion.div
-                initial={{ x: 60, opacity: 0 }}
+                initial={{ x: "100%", opacity: 0.5 }}
                 animate={{ x: 0, opacity: 1 }}
-                exit={{ x: 60, opacity: 0 }}
-                transition={{ duration: 0.18, ease: "easeOut" }}
+                exit={{ x: "100%", opacity: 0.5 }}
+                transition={{ type: "spring", stiffness: 350, damping: 40 }}
                 className={cn(
-                  "fixed right-3 top-3 bottom-3 z-50 w-full max-w-[920px] border border-border/50 bg-surface shadow-2xl rounded-[32px]",
-                  "flex flex-col overflow-hidden",
+                  "fixed right-3 top-3 bottom-3 z-50 w-full max-w-[920px] bg-background border border-border shadow-2xl rounded-2xl",
+                  "flex flex-col overflow-hidden outline-none",
                 )}
               >
-                <div className="px-8 py-6 border-b border-border/40 flex items-center justify-between bg-card/5">
-                  <div className="min-w-0">
-                    <div className="text-[11px] font-bold text-foreground/40 uppercase tracking-widest mb-1">Пользователь</div>
-                    <div className="text-[22px] font-bold leading-tight truncate text-foreground">
-                      {title || user?.userId}
+                <DialogPrimitive.Title className="sr-only">Профиль пользователя</DialogPrimitive.Title>
+                {/* Header */}
+                <div className="flex-none px-6 py-5 border-b border-border/40 bg-background/80 backdrop-blur-md flex items-center justify-between sticky top-0 z-10">
+                  <div className="min-w-0 space-y-1">
+                    <div className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest">Профиль сотрудника</div>
+                    <div className="text-xl font-bold tracking-tight text-foreground flex items-center gap-2">
+                      {title || "Загрузка..."}
+                      {selectedUser?.isActive && <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shadow-sm" />}
                     </div>
                   </div>
                   <Button
                     view="flat"
                     size="l"
-                    onClick={() => onOpenChange(false)}
-                    className="rounded-[12px] hover:bg-destructive/10 hover:text-destructive transition-colors"
+                    onClick={closeUser}
+                    className="rounded-full w-9 h-9 p-0 flex items-center justify-center hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
                   >
                     <Icon data={Xmark} size={20} />
                   </Button>
                 </div>
 
-                <div className="px-8 pt-6 flex-1 overflow-y-auto custom-scrollbar">
-                  <Tabs value={tab} onValueChange={(v) => setTab(v as UserDetailsTab)} className="h-full flex flex-col">
-                    <TabsList className="bg-muted/30 p-1.5 rounded-[16px] w-fit border border-border/40">
-                      <TabsTrigger value="overview" className="rounded-[12px] px-6 h-9 data-[state=active]:bg-surface data-[state=active]:shadow-sm">Общее</TabsTrigger>
-                      <TabsTrigger value="access" className="rounded-[12px] px-6 h-9 data-[state=active]:bg-surface data-[state=active]:shadow-sm">Доступ</TabsTrigger>
-                      <TabsTrigger value="hr" className="rounded-[12px] px-6 h-9 data-[state=active]:bg-surface data-[state=active]:shadow-sm">HR</TabsTrigger>
-                    </TabsList>
+                <div className="flex-1 overflow-y-auto custom-scrollbar relative bg-background">
+                  <Tabs value={activeTab} onValueChange={(v) => setTab(v as UserDetailsTab)} className="min-h-full flex flex-col">
 
-                    <div className="flex-1 mt-6">
-                      <TabsContent value="overview" className="m-0 focus-visible:outline-none">
-                        <UserOverviewTab open={open} user={user} isTargetRoot={isTargetRoot} />
-                      </TabsContent>
+                    {/* Navigation */}
+                    <div className="flex-none px-6 pt-6 pb-2">
+                      <TabsList className="w-fit justify-start h-auto p-1 bg-muted/30 rounded-lg gap-1 border border-border/40">
+                        <TabsTrigger value="overview" className="rounded-md px-4 py-2 text-[13px] font-medium transition-all data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm text-muted-foreground hover:text-foreground/80">Общее</TabsTrigger>
 
-                      <TabsContent value="access" className="m-0 focus-visible:outline-none">
-                        <UserAccessTab
-                          open={open}
-                          active={tab === "access"}
-                          user={user}
-                          onRootDetected={setIsTargetRoot}
-                        />
-                      </TabsContent>
+                        <AccessGate capability={Permissions.ACCESS_VIEW}>
+                          <TabsTrigger value="access" className="rounded-md px-4 py-2 text-[13px] font-medium transition-all data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm text-muted-foreground hover:text-foreground/80">Доступ</TabsTrigger>
+                        </AccessGate>
 
-                      <TabsContent value="hr" className="m-0 focus-visible:outline-none">
-                        <UserHrTab open={open} active={tab === "hr"} user={user} />
-                      </TabsContent>
+                        <AccessGate capability={Permissions.HR_PROFILE_VIEW}>
+                          <TabsTrigger value="hr" className="rounded-md px-4 py-2 text-[13px] font-medium transition-all data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm text-muted-foreground hover:text-foreground/80">HR данные</TabsTrigger>
+                        </AccessGate>
+                      </TabsList>
+                    </div>
+
+                    <div className="flex-1 px-6 pb-6 pt-4">
+                      <AnimatePresence mode="wait">
+                        <motion.div
+                          key={activeTab}
+                          initial={{ opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -10 }}
+                          transition={{ duration: 0.2 }}
+                          className="h-full"
+                        >
+                          <TabsContent value="overview" className="m-0 focus-visible:outline-none h-full space-y-6" forceMount={activeTab === 'overview' ? true : undefined}>
+                            <UserOverviewTab open={isOpen} user={selectedUser} isTargetRoot={isTargetRoot} />
+                          </TabsContent>
+
+                          <TabsContent value="access" className="m-0 focus-visible:outline-none h-full space-y-6" forceMount={activeTab === 'access' ? true : undefined}>
+                            <UserAccessTab
+                              open={isOpen}
+                              active={activeTab === "access"}
+                              user={selectedUser}
+                              onRootDetected={setIsTargetRoot}
+                            />
+                          </TabsContent>
+
+                          <TabsContent value="hr" className="m-0 focus-visible:outline-none h-full space-y-6" forceMount={activeTab === 'hr' ? true : undefined}>
+                            <UserHrTab open={isOpen} active={activeTab === "hr"} user={selectedUser} />
+                          </TabsContent>
+                        </motion.div>
+                      </AnimatePresence>
                     </div>
                   </Tabs>
                 </div>
               </motion.div>
             </DialogPrimitive.Content>
           </DialogPrimitive.Portal>
-        ) : null}
-      </AnimatePresence>
-    </DialogPrimitive.Root>
+        ) : null
+        }
+      </AnimatePresence >
+    </DialogPrimitive.Root >
   );
 }

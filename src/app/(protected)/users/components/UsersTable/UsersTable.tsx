@@ -1,3 +1,5 @@
+"use client";
+
 import React from "react";
 import type { UserListItem } from "./types";
 import { useUsersTable } from "./useUsersTable";

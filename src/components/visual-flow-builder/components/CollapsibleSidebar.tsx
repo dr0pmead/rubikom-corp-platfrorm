@@ -17,10 +17,9 @@ export const CollapsibleSidebar = ({ onDragStart }: { onDragStart: (type: any, e
 
     return (
         <aside
-            className="pointer-events-auto w-[280px] bg-surface rounded-[24px] p-3 flex flex-col gap-1 overflow-y-auto scrollbar-hide"
+            className="pointer-events-auto w-[280px] bg-surface rounded-[24px] p-3 flex flex-col gap-1"
             style={{
-                boxShadow: '0 4px 16px 0 rgb(0 0 0 / 0.08)',
-                maxHeight: 'calc(100vh - 48px)'
+                boxShadow: '0 4px 16px 0 rgb(0 0 0 / 0.08)'
             }}
         >
             {groups.map(group => (
@@ -53,7 +52,7 @@ const SidebarGroup = ({ group, mode, onDragStart }: SidebarGroupProps) => {
                 className={cn(
                     "w-full px-3 py-2.5 flex items-center gap-2 transition-all duration-200",
                     "menu-item-hover rounded-[12px]",
-                    "text-left"
+                    "text-left cursor-pointer"
                 )}
             >
                 <div

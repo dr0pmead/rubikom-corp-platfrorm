@@ -30,12 +30,25 @@ export const buildGraph = (
 
     const hasRoot = dslRootId && graphNodes[dslRootId];
 
-    graphNodes[systemStartId] = {
-        id: systemStartId,
-        type: 'start',
-        next: hasRoot ? dslRootId : undefined, // Points to Logic Root
-        data: { title: 'Start', isSystem: true }
-    };
+    // Check if Root is ALREADY a start node (prevent duplication)
+    const rootIsStart = hasRoot && graphNodes[dslRootId].type === 'start';
+
+    let entryNodeId = systemStartId;
+
+    if (rootIsStart) {
+        // Reuse existing Start Node as System Start
+        entryNodeId = dslRootId;
+        // Ensure its data marks it as system if needed, or trust user data? 
+        // Trusted.
+    } else {
+        // Inject Synthetic Start
+        graphNodes[systemStartId] = {
+            id: systemStartId,
+            type: 'start',
+            next: hasRoot ? dslRootId : undefined, // Points to Logic Root
+            data: { title: 'Start', isSystem: true }
+        };
+    }
 
     // 3. SYSTEM END (Always exists as the Global Sink)
     graphNodes[systemEndId] = {
@@ -75,6 +88,6 @@ export const buildGraph = (
 
     return {
         nodes: graphNodes,
-        entryNodeId: systemStartId
+        entryNodeId: entryNodeId
     };
 };

@@ -14,27 +14,18 @@ import { FlowNode } from './types';
 
 import { useInteractionEngine } from './hooks/useInteractionEngine';
 import { calculateLayout } from './engine/LayoutEngine';
-import { buildGraph } from './engine/GraphBuilder';
-import { useRenderState } from './hooks/useRenderState';
 
 export const VisualFlowBuilder = () => {
     const { nodes, rootId, updateNodeData } = useFlowStore();
 
     // 1. Calculate Layout (Root Level)
     const currentLayout = React.useMemo(() => {
-        // Transform Raw Store -> Semantic Graph (with Start/End)
-        const semanticGraph = buildGraph(nodes, rootId);
-        const layout = calculateLayout(semanticGraph.entryNodeId, semanticGraph.nodes);
-        console.log('[VisualFlowBuilder] Layout Calculated. Anchors:', layout.anchors.length);
-        return layout;
+        return calculateLayout(rootId, nodes);
     }, [nodes, rootId]);
 
     // 2. Initialize Engine (Shared State)
+    // We don't need contentRef here because we pass raw coords from Canvas/Sidebar events
     const engine = useInteractionEngine(currentLayout);
-
-    // 3. Render State (Animation System)
-    // Dependent ONLY on finalLayout (not viewport)
-    const renderState = useRenderState(engine.finalLayout);
 
     const [selectedNode, setSelectedNode] = useState<FlowNode | null>(null);
 
@@ -43,11 +34,11 @@ export const VisualFlowBuilder = () => {
 
             {/* 1. Main Canvas */}
             <div className="absolute inset-0 z-0">
-                <FlowCanvas engine={engine} renderState={renderState} />
+                <FlowCanvas engine={engine} />
             </div>
 
             {/* 2. Sidebar (Palette) */}
-            <div className="absolute right-6 top-6 bottom-6 z-20 flex flex-col pointer-events-none">
+            <div className="absolute right-6 top-6 z-20 flex flex-col pointer-events-none h-auto pb-6">
                 <CollapsibleSidebar onDragStart={engine.startDragPalette} />
             </div>
 

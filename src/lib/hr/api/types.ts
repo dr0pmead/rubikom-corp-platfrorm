@@ -1,4 +1,4 @@
-export interface HrProfileResponse {
+﻿export interface HrProfileResponse {
     userId: string;
     iin?: string | null;
     firstName: string;
@@ -136,3 +136,55 @@ export interface HrFileUploadResult {
     contentType: string;
     size: number;
 }
+
+export type HrCustomFieldType =
+    | "text"
+    | "number"
+    | "date"
+    | "select"
+    | "checkbox"
+    | "file"
+    | "textarea";
+
+export interface HrCustomFieldDefinition {
+    id: string;
+    key: string;
+    label: string;
+    type: HrCustomFieldType | string;
+    required: boolean;
+    group: string;
+    order: number;
+    isActive: boolean;
+    isSystem?: boolean;
+    minLength?: number | null;
+    maxLength?: number | null;
+    pattern?: string | null;
+    placeholder?: string | null;
+    optionsJson?: string | null;
+}
+
+export interface HrCustomFieldDefinitionInput {
+    key: string;
+    label: string;
+    type: HrCustomFieldType | string;
+    required: boolean;
+    group: string;
+    order: number;
+    isActive: boolean;
+    minLength?: number | null;
+    maxLength?: number | null;
+    pattern?: string | null;
+    placeholder?: string | null;
+    optionsJson?: string | null;
+}
+
+export interface HrCustomFieldsResponse {
+    definitions: HrCustomFieldDefinition[];
+    values: Record<string, string>;
+}
+
+export interface UpsertHrCustomFieldValueItem {
+    fieldKey: string;
+    value: unknown;
+}
+

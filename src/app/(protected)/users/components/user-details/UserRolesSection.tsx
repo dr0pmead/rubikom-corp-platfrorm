@@ -42,51 +42,52 @@ export function UserRolesSection({
 
     const filteredRoles = (userRoles ?? []).filter((r) => r.roleCode !== overrideRoleCode);
 
+    const labelClass = "text-[11px] font-semibold text-foreground/70 flex items-center mb-1.5";
+    const sectionTitleClass = "text-xs font-bold text-muted-foreground uppercase tracking-wider mb-4";
+
     return (
-        <div className="rounded-[20px] border border-border/50 bg-surface shadow-sm overflow-hidden min-h-[240px] flex flex-col">
-            <div className="px-5 py-4 border-b border-border/40 flex items-center justify-between bg-card/5">
+        <div className="px-1 space-y-6">
+            {/* Header */}
+            <div className="flex items-center justify-between pb-6 border-b border-border/40">
                 <div>
-                    <div className="text-[14px] font-semibold text-foreground">Назначенные роли</div>
-                    <p className="text-[12px] text-foreground/50 mt-0.5">
-                        Управление системными и функциональными ролями пользователя.
-                    </p>
+                    <h3 className="text-lg font-bold tracking-tight text-foreground">Назначенные роли</h3>
+                    <p className="text-[13px] text-muted-foreground mt-1">Системные и функциональные роли</p>
                 </div>
-                <Button view="flat" size="m" onClick={onReload} className="rounded-[10px]">
-                    Обновить
+                <Button view="flat" size="l" onClick={onReload} title="Обновить">
+                    <Icon data={Xmark} className="rotate-45" size={18} />
                 </Button>
             </div>
 
-            <div className="p-5 flex-1">
+            <section>
+                <div className={sectionTitleClass}>Активные роли</div>
+
                 {userRolesError && (
-                    <div className="mb-4 p-3 rounded-[12px] bg-destructive/10 border border-destructive/20 text-[12px] text-destructive flex items-center gap-2">
+                    <div className="mb-4 p-3 rounded-lg bg-destructive/10 border border-destructive/20 text-[12px] text-destructive flex items-center gap-2">
                         <span className="font-bold">Ошибка:</span> {userRolesError}
                     </div>
                 )}
 
-                <div className="flex flex-wrap gap-2.5">
+                <div className="flex flex-wrap gap-2 mb-8">
                     {userRolesLoading && (
-                        <div className="w-full flex justify-center py-4">
-                            <div className="animate-pulse text-[13px] text-foreground/40 font-medium">Загрузка ролей...</div>
-                        </div>
+                        <div className="py-2 text-[13px] text-muted-foreground animate-pulse">Загрузка...</div>
                     )}
 
                     {!userRolesLoading && filteredRoles.length > 0 ? (
                         filteredRoles.map((r) => (
                             <div
                                 key={`${r.tenantId}:${r.nodeId}:${r.roleCode}`}
-                                className="group inline-flex items-center gap-2 rounded-[10px] border border-border/60 bg-background pl-3 pr-2 py-1.5 transition-all hover:border-border-hover hover:bg-muted/30 shadow-sm"
+                                className="group inline-flex items-center gap-2 rounded-lg border border-border bg-background px-3 py-1.5 shadow-sm transition-all hover:border-foreground/20"
                             >
                                 <div className="flex flex-col">
-                                    <span className="text-[13px] font-bold text-foreground leading-none">{r.roleName || r.roleCode}</span>
-                                    {r.roleName && <span className="text-[10px] text-foreground/40 font-mono mt-0.5">{r.roleCode}</span>}
+                                    <span className="text-[13px] font-medium text-foreground leading-none">{r.roleName || r.roleCode}</span>
+                                    {r.roleName && <span className="text-[10px] text-muted-foreground font-mono mt-0.5">{r.roleCode}</span>}
                                 </div>
 
                                 {canManageRoles && (
                                     <button
                                         type="button"
-                                        className="ml-1 p-1 rounded-md text-foreground/30 hover:text-destructive hover:bg-destructive/10 transition-colors"
+                                        className="ml-1 p-0.5 rounded-md text-muted-foreground/60 hover:text-destructive hover:bg-destructive/10 transition-colors"
                                         onClick={() => onRemoveRole(r.roleCode, { tenantId: r.tenantId, nodeId: r.nodeId })}
-                                        aria-label="Удалить роль"
                                     >
                                         <Icon data={Xmark} size={14} />
                                     </button>
@@ -95,18 +96,14 @@ export function UserRolesSection({
                         ))
                     ) : (
                         !userRolesLoading && (
-                            <div className="w-full py-6 flex flex-col items-center justify-center border-2 border-dashed border-border/40 rounded-[16px]">
-                                <div className="text-[13px] text-foreground/30 font-medium italic">Роли не назначены</div>
-                            </div>
+                            <div className="text-[13px] text-muted-foreground italic py-2">Роли не назначены</div>
                         )
                     )}
                 </div>
-            </div>
 
-            <div className="p-5 bg-card/5 border-t border-border/40">
-                <div className="flex flex-col sm:flex-row items-end gap-3">
-                    <div className="flex-1 w-full space-y-1.5">
-                        <label className="text-[11px] text-foreground/40 uppercase tracking-widest font-bold ml-1">Выбрать новую роль</label>
+                <div className="max-w-md space-y-2">
+                    <label className={labelClass}>Назначить новую роль</label>
+                    <div className="flex items-center gap-2">
                         <Select
                             disabled={!canManageRoles}
                             size="l"
@@ -114,23 +111,23 @@ export function UserRolesSection({
                             onUpdate={setRoleToAdd}
                             options={roleOptions}
                             placeholder="Выберите из каталога..."
-                            className="w-full rounded-[12px]"
+                            className="w-full"
+                            view="normal"
                         />
+                        <Button
+                            view="action"
+                            size="l"
+                            disabled={!canManageRoles || roleToAdd.length === 0}
+                            onClick={onAddRole}
+                        >
+                            Добавить
+                        </Button>
                     </div>
-                    <Button
-                        view="action"
-                        size="l"
-                        disabled={!canManageRoles || roleToAdd.length === 0}
-                        onClick={onAddRole}
-                        className="rounded-[12px] px-8 h-[44px]"
-                    >
-                        Назначить
-                    </Button>
+                    {rolesCatalogError && (
+                        <div className="text-[11px] text-destructive">{rolesCatalogError}</div>
+                    )}
                 </div>
-                {rolesCatalogError && (
-                    <div className="mt-2 text-[11px] text-destructive ml-1">{rolesCatalogError}</div>
-                )}
-            </div>
+            </section>
         </div>
     );
 }

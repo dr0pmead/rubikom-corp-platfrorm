@@ -62,8 +62,8 @@ export interface VisualNode {
     data?: any;
 }
 
-export interface LayoutFlow {
-    id: string; // Stable Flow ID (e.g. flow-chain-{startNodeId})
+export interface FlowPath {
+    id: string;
     points: { x: number; y: number }[];
     type: 'main' | 'branch' | 'return';
 }
@@ -73,7 +73,7 @@ export interface LayoutResult {
     routes: LayoutRoute[];
     anchors: LayoutAnchor[];
     buses: LayoutBus[];
-    flows: LayoutFlow[]; // NEW: Continuous Flow Paths
+    flows: FlowPath[];
 }
 
 export interface LayoutConfig {

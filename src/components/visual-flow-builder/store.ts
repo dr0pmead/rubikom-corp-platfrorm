@@ -6,8 +6,19 @@ import { InteractionIntent } from './engine/InteractionEngine.types';
 
 // Initial Mock Data
 // Initial Mock Data (Clean State)
-// Initial Logic DSL (Pure, no System Nodes)
-const initialNodes: Record<string, FlowNode> = {};
+const initialNodes: Record<string, FlowNode> = {
+    'root': {
+        id: 'root',
+        type: 'start',
+        data: { title: 'Начало', status: 'success' },
+        next: 'end'
+    },
+    'end': {
+        id: 'end',
+        type: 'end',
+        data: { title: 'Конец' }
+    }
+};
 
 interface VisualFlowStore extends FlowState {
     getNode: (id: string) => FlowNode | undefined;
@@ -36,7 +47,7 @@ interface VisualFlowStore extends FlowState {
 
 export const useFlowStore = create<VisualFlowStore>((set, get) => ({
     nodes: initialNodes,
-    rootId: undefined,
+    rootId: 'root',
     editorMode: 'hr', // Default to HR for now
 
     setEditorMode: (mode) => set({ editorMode: mode }),
@@ -306,8 +317,49 @@ export const useFlowStore = create<VisualFlowStore>((set, get) => ({
     // INTENT ACTION (The Frozen Standard)
     applyIntent: (intent) => {
         set((state) => {
-            const { nodes: newNodes, rootId: newRootId } = applyIntentDomain(state.nodes, state.rootId, intent);
-            return { nodes: newNodes, rootId: newRootId };
+            const { nodes, rootId } = applyIntentDomain(state.nodes, state.rootId, intent);
+            return { nodes, rootId };
+        });
+    },
+
+    // --- CRUD ACTIONS (Server Imitation) ---
+
+    updateNode: (id, patch) => {
+        set(state => {
+            const node = state.nodes[id];
+            if (!node) return {};
+
+            // Deep merge data if needed
+            const newData = { ...node.data, ...patch };
+            const nextNode = { ...node, data: newData };
+
+            return {
+                nodes: { ...state.nodes, [id]: nextNode }
+            };
+        });
+    },
+
+    deleteNode: (id) => {
+        set(state => {
+            // Reuse FlowDomain logic via Intent if possible to handle links
+            // But user asked for "deleteNode" specifically. 
+            // Better to use DELETE INTENT for consistency!
+
+            // Re-using applyIntentDomain logic is safer than manual delete
+            // But we need to use the store's applyIntent.
+
+            // However, inside set(), we can't call get().applyIntent easily without breaking transaction?
+            // Actually get().applyIntent calls set().
+            // So we can just call get().applyIntent outside? No, this is inside definition.
+
+            // Let's call applyIntent directly?
+            // "applyIntent" is available on the store instance.
+            // But here we are defining the store.
+
+            // Simplest: Call Helper
+            const intent = { type: 'DELETE', nodeId: id, target: { parentNodeId: 'na', containerType: 'main', index: 0 } as any }; // Target dummy for delete
+            const { nodes, rootId } = applyIntentDomain(state.nodes, state.rootId, intent);
+            return { nodes, rootId };
         });
     }
 }));

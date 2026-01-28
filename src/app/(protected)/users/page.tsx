@@ -11,6 +11,7 @@ import { ALL_COLUMNS_CONFIG, DEFAULT_VISIBLE_COLUMNS } from "./components/UsersT
 import { CreateUserDialog } from "./components/create-user/CreateUserDialog";
 import { UserDetailsDrawer } from "./components/user-details/UserDetailsDrawer";
 import { cn } from "@/lib/utils";
+import { useUserDetailsStore } from "./components/user-details/store";
 
 // --- Types & Constants ---
 
@@ -21,12 +22,13 @@ export default function UsersPage() {
   const [statusFilter, setStatusFilter] = useState(["all"]);
   const [createOpen, setCreateOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [selected, setSelected] = useState<UserListItem | null>(null);
+  // Column Configuration State
+  const [visibleColumns, setVisibleColumns] = useState<string[]>(DEFAULT_VISIBLE_COLUMNS);
   const [reloadToken, setReloadToken] = useState(0);
   const [totalCount, setTotalCount] = useState(0);
 
-  // Column Configuration State
-  const [visibleColumns, setVisibleColumns] = useState<string[]>(DEFAULT_VISIBLE_COLUMNS);
+  // Store
+  const { openUser } = useUserDetailsStore();
 
   // Load from LocalStorage on mount
   React.useEffect(() => {
@@ -115,7 +117,7 @@ export default function UsersPage() {
             query={normalizedQuery}
             statusFilter={statusFilter[0]}
             reloadToken={reloadToken}
-            onOpenUser={(u) => setSelected(u)}
+            onOpenUser={(u) => openUser(u)}
             onCreateUser={() => setCreateOpen(true)}
             onTotalChange={setTotalCount}
             visibleColumns={visibleColumns}
@@ -129,7 +131,7 @@ export default function UsersPage() {
         open={createOpen}
         onOpenChange={setCreateOpen}
         onCreated={(user) => {
-          setSelected(user);
+          openUser(user);
           setReloadToken((x) => x + 1);
           setCreateOpen(false);
         }}
@@ -143,13 +145,7 @@ export default function UsersPage() {
         onChange={handleColumnsChange}
       />
 
-      <UserDetailsDrawer
-        open={!!selected}
-        user={selected}
-        onOpenChange={(open) => {
-          if (!open) setSelected(null);
-        }}
-      />
+      <UserDetailsDrawer />
     </div>
   );
 }

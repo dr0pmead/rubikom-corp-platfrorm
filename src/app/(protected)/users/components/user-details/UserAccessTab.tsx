@@ -99,9 +99,13 @@ export function UserAccessTab({
 
   const filteredPermissionCatalog = useMemo(() => {
     const items = permissionCatalog ?? [];
+
+    // Deduplicate
+    const uniqueItems = Array.from(new Map(items.map(p => [p.id, p])).values());
+
     const q = accessSearch.trim().toLowerCase();
-    if (!q) return items;
-    return items.filter((p) => {
+    if (!q) return uniqueItems;
+    return uniqueItems.filter((p) => {
       const hay = [p.id, p.title, p.resource, p.action].filter(Boolean).join(" ").toLowerCase();
       return hay.includes(q);
     });
@@ -267,7 +271,7 @@ export function UserAccessTab({
 
       const existing = policyByPermissionId.get(permissionId);
       const effect: "ALLOW" | "DENY" = desired ? "ALLOW" : "DENY";
-      const priority = desired ? 0 : 1000;
+      const priority = 0; // High priority for manual overrides
 
       if (!existing) {
         await createPolicy({ roleCode: overrideRoleCode, permissionId, effect, priority, tenantId });

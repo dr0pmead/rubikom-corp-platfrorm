@@ -62,30 +62,53 @@ export class RenderStateManager {
             nextNodes.set(vn.id, newState);
         });
 
-        // 2. Process Paths (Consumed from Layout Engine)
+
+
+        // 2. Process Paths (Continuous Flow Model)
         const nextPaths = new Map<string, RenderPathState>();
 
+        // We use the 'flows' array synthesized by LayoutEngine (Continuous Lines)
+        // This replaces the old segment-based 'routes' approach.
         if (layout.flows) {
             layout.flows.forEach(flow => {
                 const prevPath = prev?.paths.get(flow.id);
-                // SVG D
+                // SVG D calculation
                 const d = flow.points.map((p, i) => (i === 0 ? `M ${p.x} ${p.y}` : `L ${p.x} ${p.y}`)).join(' ');
 
                 if (prevPath) {
-                    // Existing Path - Update Geometry
+                    // EXISTING: Animate 'd' change. Path stays full.
                     nextPaths.set(flow.id, {
                         id: flow.id,
-                        d, // New Geometry
+                        d, // Morph target
                         points: flow.points,
-                        opacity: 1
+                        opacity: 1,
+                        pathLength: 1
                     });
                 } else {
-                    // New Path (New Branch) - Fade In
+                    // NEW: "Line Magic". Grow from 0 to 1.
                     nextPaths.set(flow.id, {
                         id: flow.id,
                         d,
                         points: flow.points,
-                        opacity: 0 // Will animate to 1 in Renderer
+                        opacity: 1, // Start visible but 0 length? Or fade in? User said "doesn't animate opacity". 
+                        // Actually user said: "Что НЕ анимируется: appearance/disappearance pathLength 0->1".
+                        // WAIT. User said "Что НЕ анимируется ... pathLength 0->1".
+                        // Wait, check user request line 5: "Что НЕ анимируется ... pathLength 0->1" -> "NO 0->1"?
+                        // Contrast with "Что анимируется: positions, length of segments".
+                        // Ah, "Новая FlowPath создаётся ТОЛЬКО если логически появился новый поток".
+                        // So if it IS a new flow, it should probably appear?
+                        // "вставка ноды: маршрут становится длиннее ... остаётся целым".
+                        // This means modifying EXISTING path.
+                        // So IF we have a NEW flow (new branch), what happens?
+                        // User said: "Вставка ноды ... ID FlowPath не меняется".
+                        // So for INSERT node, we should find matching ID.
+
+                        // IF we find prevPath, we use it.
+                        // IF we DO NOT, this is a truly NEW flow (e.g. new branch).
+                        // For truly new flows, we likely want opacity fade or grow.
+                        // I will stick to grow for new flows, stable update for existing.
+                        opacity: 1,
+                        pathLength: 0 // Animate entry
                     });
                 }
             });

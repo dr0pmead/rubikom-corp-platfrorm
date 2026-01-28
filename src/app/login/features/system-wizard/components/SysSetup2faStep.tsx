@@ -1,3 +1,5 @@
+"use client";
+
 import { Button } from '@gravity-ui/uikit';
 import { Loader2 } from 'lucide-react';
 import { motion } from "framer-motion";

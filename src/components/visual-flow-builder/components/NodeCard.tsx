@@ -1,29 +1,82 @@
 import React from 'react';
 import { Icon, Button } from '@gravity-ui/uikit';
 import { cn } from '@/lib/utils';
-import { Gear, Play, CirclePlus, Diamond, ArrowRotateRight, LayoutList } from '@gravity-ui/icons';
-import type { FlowNode, NodeType } from '../types';
-
-const iconMap: Record<NodeType, any> = {
-    start: Play,
-    action: CirclePlus,
-    end: Gear,
-    condition: Diamond,
-    loop: ArrowRotateRight,
-    group: LayoutList,
-};
+import { Gear, CirclePlus, TrashBin } from '@gravity-ui/icons';
+import type { FlowNode } from '../types';
+import { DEFAULT_DEFINITIONS, NodeDefinition } from './universal/GenericNode.definition';
 
 export interface NodeCardProps {
     node: FlowNode;
     canDrag?: boolean;
     isOverlay?: boolean;
     isPlaceholder?: boolean;
-    onSettings?: () => void;
-    // We removed unused props (onDelete) to keep it clean
+    onOpenSettings?: (nodeId: string) => void;
+    onDelete?: (nodeId: string) => void;
+    onInlineRename?: (nodeId: string, title: string) => void;
+    // Optional Override
+    definition?: NodeDefinition;
 }
 
-export const NodeCard = ({ node, canDrag = true, isOverlay = false, isPlaceholder = false, onSettings }: NodeCardProps) => {
-    const IconComponent = node.data.icon || iconMap[node.type] || CirclePlus;
+export const NodeCard = ({ node, canDrag = true, isOverlay = false, isPlaceholder = false, onOpenSettings, onDelete, onInlineRename, definition }: NodeCardProps) => {
+
+    // 1. Resolve Definition (Prop -> Registry -> Fallback)
+    const def = definition || DEFAULT_DEFINITIONS[node.type] || DEFAULT_DEFINITIONS['action'];
+
+    // 2. Resolve Values
+    const IconComponent = node.data.icon || def.icon || CirclePlus;
+    const title = def.getTitle ? def.getTitle(node.data) : (node.data.title || "Action");
+    // Description: Check data first, then definition function/string if exists
+    const description = node.data.description || (def.getDescription ? def.getDescription(node.data) : undefined);
+
+    const finalColor = def.color;
+    const finalBg = def.bgColor;
+
+    // 3. Resolve Flags
+    // CRITICAL: Start/End nodes are never draggable (locked anchors)
+    const isStartEnd = node.type === 'start' || node.type === 'end';
+    const showDragHandle = canDrag && !isOverlay && !isStartEnd && (def.canDrag !== false);
+    const showSettings = canDrag && !isOverlay && (def.hasSettings !== false);
+    // Delete: Same condition as Settings, but explicit exclude start/end (redundant via definition but safe)
+    const showDelete = showSettings && !isStartEnd;
+
+    // 4. Inline Editing State
+    const [isEditing, setIsEditing] = React.useState(false);
+    const [editValue, setEditValue] = React.useState(title);
+    const inputRef = React.useRef<HTMLInputElement>(null);
+
+    // Sync title updates if not editing
+    React.useEffect(() => {
+        if (!isEditing) setEditValue(title);
+    }, [title, isEditing]);
+
+    const handleRenameStart = (e: React.MouseEvent) => {
+        if (!showSettings) return; // Only editable nodes
+        e.stopPropagation();
+        setIsEditing(true);
+        // Focus happens via autoFocus on input
+    };
+
+    const handleRenameSubmit = () => {
+        setIsEditing(false);
+        if (editValue.trim() !== title) {
+            onInlineRename?.(node.id, editValue.trim());
+        }
+    };
+
+    const handleRenameCancel = () => {
+        setIsEditing(false);
+        setEditValue(title);
+    };
+
+    const handleKeyDown = (e: React.KeyboardEvent) => {
+        if (e.key === 'Enter') {
+            e.stopPropagation();
+            handleRenameSubmit();
+        } else if (e.key === 'Escape') {
+            e.stopPropagation();
+            handleRenameCancel();
+        }
+    };
 
     // Commercial Style: 
     // - Dark/Neutral Surface by default (via .flow-node-card)
@@ -49,7 +102,7 @@ export const NodeCard = ({ node, canDrag = true, isOverlay = false, isPlaceholde
             )}
         >
             {/* 1. Drag Handle (Left Side) */}
-            {canDrag && !isOverlay && node.type !== 'start' && node.type !== 'end' && (
+            {showDragHandle && (
                 <div
                     className={cn(
                         "drag-handle", // Marker class for hit-testing
@@ -76,51 +129,79 @@ export const NodeCard = ({ node, canDrag = true, isOverlay = false, isPlaceholde
                 <div
                     className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
                     style={{
-                        backgroundColor: node.type === 'start' ? 'rgba(16, 185, 129, 0.1)' :
-                            node.type === 'end' ? 'rgba(244, 63, 94, 0.1)' :
-                                node.type === 'condition' ? 'rgba(59, 130, 246, 0.1)' :
-                                    'var(--surface-muted)',
-                        color: node.type === 'start' ? '#10B981' :
-                            node.type === 'end' ? '#F43F5E' :
-                                node.type === 'condition' ? '#3B82F6' :
-                                    'var(--flow-node-text-secondary)'
+                        backgroundColor: finalBg,
+                        color: finalColor
                     }}
                 >
                     <Icon data={IconComponent} size={16} />
                 </div>
 
-                {/* 3. Text */}
+                {/* 3. Text (With Inline Edit) */}
                 <div className="flex-1 min-w-0 flex flex-col justify-center mr-2">
-                    <span
-                        className="text-[13px] font-semibold leading-tight truncate"
-                        style={{ color: 'var(--flow-node-text-primary)' }}
-                    >
-                        {node.data.title || "Action"}
-                    </span>
-                    {node.data.description && (
+                    {isEditing ? (
+                        <input
+                            ref={inputRef}
+                            autoFocus
+                            className="bg-transparent text-[13px] font-semibold leading-tight w-full outline-none border-b border-primary/50 text-[var(--flow-node-text-primary)] p-0 m-0"
+                            value={editValue}
+                            onChange={(e) => setEditValue(e.target.value)}
+                            onBlur={handleRenameSubmit}
+                            onKeyDown={handleKeyDown}
+                            onClick={(e) => e.stopPropagation()}
+                            onMouseDown={(e) => e.stopPropagation()}
+                        />
+                    ) : (
+                        <span
+                            className="text-[13px] font-semibold leading-tight truncate cursor-text"
+                            style={{ color: 'var(--flow-node-text-primary)' }}
+                            onDoubleClick={handleRenameStart}
+                        >
+                            {title}
+                        </span>
+                    )}
+
+                    {description && !isEditing && (
                         <span
                             className="text-[11px] font-medium mt-0.5 truncate"
                             style={{ color: 'var(--flow-node-text-secondary)' }}
                         >
-                            {node.data.description}
+                            {description}
                         </span>
                     )}
                 </div>
 
-                {/* 4. Settings Action (End of card) */}
-                {canDrag && !isOverlay && node.type !== 'start' && node.type !== 'end' && (
-                    <Button
-                        view="flat"
-                        size="xs"
-                        className="!w-6 !h-6 !p-0 opacity-0 group-hover:opacity-100 transition-opacity"
-                        style={{ color: 'var(--flow-node-text-secondary)' }}
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            onSettings?.();
-                        }}
-                    >
-                        <Icon data={Gear} size={14} />
-                    </Button>
+                {/* 4. Actions: Delete & Settings */}
+                {showSettings && (
+                    <div className="flex items-center gap-1">
+                        {/* Delete Button (Trash) */}
+                        {showDelete && (
+                            <Button
+                                view="flat"
+                                size="xs"
+                                className="!w-6 !h-6 !p-0 opacity-0 group-hover:opacity-100 transition-opacity text-red-500 hover:text-red-600"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    onDelete?.(node.id);
+                                }}
+                            >
+                                <Icon data={TrashBin} size={14} />
+                            </Button>
+                        )}
+
+                        {/* Settings Button */}
+                        <Button
+                            view="flat"
+                            size="xs"
+                            className="!w-6 !h-6 !p-0 opacity-0 group-hover:opacity-100 transition-opacity"
+                            style={{ color: 'var(--flow-node-text-secondary)' }}
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                onOpenSettings?.(node.id); // This triggers the external "Open Settings" flow
+                            }}
+                        >
+                            <Icon data={Gear} size={14} />
+                        </Button>
+                    </div>
                 )}
             </div>
         </div>

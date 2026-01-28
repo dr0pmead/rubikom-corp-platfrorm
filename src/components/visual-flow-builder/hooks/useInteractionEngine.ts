@@ -40,11 +40,22 @@ export const useInteractionEngine = (
     const startDragNode = useCallback((nodeId: string, event: React.PointerEvent, offset?: { x: number, y: number }) => {
         event.stopPropagation();
 
-        // 1. LIFT: Calculate layout WITHOUT this node
+        // 1. LIFT: Determine new Root if we are lifting the current Root
+        let tempRootId = rootId;
+        const node = nodes[nodeId];
+
+        if (nodeId === rootId) {
+            tempRootId = node?.next;
+        }
+
+        // 2. Detach & Remove
+        // detachNode unlinks it from parents, but we also want to remove it from the "Frozen" map completely
+        // so it doesn't render in the background.
         const liftedNodes = detachNode(nodes, nodeId);
+        delete liftedNodes[nodeId]; // Actual removal
 
         // Transform to Semantic Graph (Inject Start/End)
-        const semanticGraph = buildGraph(liftedNodes, rootId);
+        const semanticGraph = buildGraph(liftedNodes, tempRootId);
         const liftedLayout = calculateLayout(semanticGraph.entryNodeId, semanticGraph.nodes);
 
         setFrozenLayout(liftedLayout); // Freeze the "Lifted" state

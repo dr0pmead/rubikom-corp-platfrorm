@@ -1,7 +1,7 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Briefcase, ChevronRight, Gift, House, LayoutHeader, Persons } from "@gravity-ui/icons";
+import { Briefcase, ChevronRight, Gift, House, LayoutHeader, Persons, FolderOpen } from "@gravity-ui/icons";
 import { Icon } from "@gravity-ui/uikit";
 import Image from "next/image";
 import gsap from "gsap";
@@ -22,15 +22,24 @@ const COLLABORATIVE_GROUP = {
   ],
 };
 
+const HR_GROUP = {
+  id: "hr",
+  title: "HR",
+  icon: Briefcase,
+  items: [
+    { icon: Persons, label: "Сотрудники", href: "/users", permission: "users.read" },
+    { icon: FolderOpen, label: "Реестр полей", href: "/hr/fields", permission: "hr.fields.read" },
+    { icon: Briefcase, label: "Оргструктура", href: "/organization", permission: "organization.nodes.read" },
+  ],
+};
+
 const OTHER_GROUPS = [
   {
     id: "content",
     title: "Разделы",
     icon: LayoutHeader,
     items: [
-      { icon: Persons, label: "Пользователи", href: "/users" },
-      { icon: Persons, label: "Кадры", href: "/hr", permission: "hr.view" },
-      { icon: Briefcase, label: "Организация", href: "/organization" },
+      { icon: Persons, label: "Пользователи", href: "/users", permission: "users.read" },
     ],
   },
 ];
@@ -40,7 +49,7 @@ interface SidebarProps {
   defaultExpandedGroups?: string[];
 }
 
-export function Sidebar({ defaultCollapsed = false, defaultExpandedGroups = ["collaborative"] }: SidebarProps) {
+export function Sidebar({ defaultCollapsed = false, defaultExpandedGroups = ["collaborative", "hr"] }: SidebarProps) {
   const [isCollapsed, setIsCollapsed] = useState(defaultCollapsed);
   const [expandedGroups, setExpandedGroups] = useState<string[]>(defaultExpandedGroups);
   const loaded = useAuthStore((s) => s.loaded);
@@ -113,6 +122,15 @@ export function Sidebar({ defaultCollapsed = false, defaultExpandedGroups = ["co
     document.cookie = `sidebar-expanded-groups=${JSON.stringify(newExpandedGroups)}; path=/; max-age=31536000`;
   };
 
+  const resolveItems = (items: { permission?: string }[]) =>
+    items.filter((item) => {
+      const required = item.permission;
+      if (!required) return true;
+      if (!loaded) return false;
+      if (isRoot) return true;
+      return permissions.includes(required);
+    });
+
   return (
     <div className="h-screen p-3">
       <aside
@@ -166,15 +184,23 @@ export function Sidebar({ defaultCollapsed = false, defaultExpandedGroups = ["co
             onToggle={() => toggleGroup(COLLABORATIVE_GROUP.id)}
           />
 
-          {OTHER_GROUPS.map((group) => {
-            const visibleItems = group.items.filter((item: { permission?: string }) => {
-              const required = item.permission;
-              if (!required) return true;
-              if (!loaded) return false;
-              if (isRoot) return true;
-              return permissions.includes(required);
-            });
+          {(() => {
+            const visibleItems = resolveItems(HR_GROUP.items);
+            if (visibleItems.length === 0) return null;
+            return (
+              <MenuGroup
+                key={HR_GROUP.id}
+                {...HR_GROUP}
+                items={visibleItems}
+                isExpanded={expandedGroups.includes(HR_GROUP.id)}
+                isCollapsed={isCollapsed}
+                onToggle={() => toggleGroup(HR_GROUP.id)}
+              />
+            );
+          })()}
 
+          {OTHER_GROUPS.map((group) => {
+            const visibleItems = resolveItems(group.items);
             if (visibleItems.length === 0) return null;
 
             return (

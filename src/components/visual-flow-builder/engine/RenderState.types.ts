@@ -24,7 +24,6 @@ export interface RenderNodeState {
     type: string;
     data?: any;
     layoutId: string; // For keying
-    animate: boolean; // Controls whether this node participates in global layout animations
 }
 
 export interface RenderEdgeState {
@@ -48,32 +47,20 @@ export interface RenderEdgeState {
     type: 'straight' | 'elbow' | 'bus';
 }
 
-export interface RenderState {
-    nodes: Map<string, RenderNodeState>;
-    edges: Map<string, RenderEdgeState>;
-    paths: Map<string, RenderPathState>; // NEW: Continuous Flow Paths
+// For 'drag'
+draggedNodeId ?: string;
 }
 
 export interface RenderPathState {
     id: string;
-    d: string; // SVG Path Data
-    points: Vec2[]; // Raw points for debug/logic
-    color?: string;
-    width?: number;
+    d: string;
+    points: Vec2[];
     opacity: number;
+    pathLength?: number; // 0..1
 }
 
-export interface RenderContext {
-    type: 'init' | 'insert' | 'remove' | 'move' | 'drag-start' | 'drag-end';
-
-    // For 'insert'
-    insertedNodeId?: string;
-    sourceAnchorPos?: Vec2; // Where it visually spawns from
-
-    // For 'remove'
-    removedNodeId?: string;
-    targetAnchorPos?: Vec2; // Where it visually shrinks to
-
-    // For 'drag'
-    draggedNodeId?: string;
+export interface RenderState {
+    nodes: Map<string, RenderNodeState>;
+    edges: Map<string, RenderEdgeState>;
+    paths: Map<string, RenderPathState>;
 }

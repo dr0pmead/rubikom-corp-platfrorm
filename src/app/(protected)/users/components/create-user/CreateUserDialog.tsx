@@ -112,6 +112,11 @@ interface StagedDoc {
   id: string;
   file: File;
   type: string;
+  number: string;
+  series: string;
+  issueDate: string;
+  expiryDate: string;
+  issuedBy: string;
 }
 
 // --- Component ---
@@ -208,13 +213,37 @@ export function CreateUserDialog({
     setIsDragging(false);
     if (e.dataTransfer.files?.length) {
       const files = Array.from(e.dataTransfer.files);
-      setStagedDocs(prev => [...prev, ...files.map(f => ({ id: Math.random().toString(36), file: f, type: "IdentityCard_KZ" }))]);
+      setStagedDocs(prev => [
+        ...prev,
+        ...files.map(f => ({
+          id: Math.random().toString(36),
+          file: f,
+          type: "IdentityCard_KZ",
+          number: "",
+          series: "",
+          issueDate: "",
+          expiryDate: "",
+          issuedBy: "",
+        })),
+      ]);
     }
   };
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files?.length) {
       const files = Array.from(e.target.files);
-      setStagedDocs(prev => [...prev, ...files.map(f => ({ id: Math.random().toString(36), file: f, type: "IdentityCard_KZ" }))]);
+      setStagedDocs(prev => [
+        ...prev,
+        ...files.map(f => ({
+          id: Math.random().toString(36),
+          file: f,
+          type: "IdentityCard_KZ",
+          number: "",
+          series: "",
+          issueDate: "",
+          expiryDate: "",
+          issuedBy: "",
+        })),
+      ]);
     }
   };
 
@@ -227,6 +256,14 @@ export function CreateUserDialog({
     if (!canSubmit) {
       toast.error("Проверьте обязательные поля (отмечены *)");
       return;
+    }
+    if (stagedDocs.length) {
+      const missing = stagedDocs.find((doc) => !doc.number.trim());
+      if (missing) {
+        toast.error("Укажите номер для каждого документа");
+        setTab("docs");
+        return;
+      }
     }
 
     setIsSubmitting(true);
@@ -278,11 +315,11 @@ export function CreateUserDialog({
           if (fileRes.ok) {
             await addEmployeeDocument(res.userId, {
               type: doc.type,
-              series: null,
-              number: "SCAN",
-              issueDate: null,
-              expiryDate: null,
-              issuedBy: null,
+              series: doc.series || null,
+              number: doc.number.trim(),
+              issueDate: doc.issueDate || null,
+              expiryDate: doc.expiryDate || null,
+              issuedBy: doc.issuedBy || null,
               scanFileId: fileRes.file.id
             });
           }
@@ -412,7 +449,13 @@ export function CreateUserDialog({
                   </div>
                   <h3 className="text-base font-semibold text-foreground">Загрузить документы</h3>
                   <p className="text-xs text-muted-foreground mt-1">Перетащите сканы сюда</p>
-                  <input type="file" multiple hidden onChange={handleFileSelect} />
+                  <input
+                    type="file"
+                    multiple
+                    hidden
+                    accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.jpg,.jpeg,.png"
+                    onChange={handleFileSelect}
+                  />
                 </label>
               </div>
 
@@ -424,9 +467,10 @@ export function CreateUserDialog({
                     </div>
                   ) : (
                     stagedDocs.map((doc) => (
-                      <div key={doc.id} className="flex items-center gap-4 p-3 bg-background rounded-lg border border-border/50 shadow-sm hover:shadow-md transition-shadow">
-                        <div className="flex-none w-10 h-10 rounded bg-indigo-50 text-indigo-600 flex items-center justify-center">
-                          <Icon data={FileIcon} size={20} />
+                      <div key={doc.id} className="flex flex-col gap-3 p-3 bg-background rounded-lg border border-border/50 shadow-sm hover:shadow-md transition-shadow">
+                        <div className="flex items-center gap-4">
+                          <div className="flex-none w-10 h-10 rounded bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                            <Icon data={FileIcon} size={20} />
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="text-sm font-medium truncate mb-1">{doc.file.name}</div>
@@ -442,6 +486,45 @@ export function CreateUserDialog({
                         <Button view="flat" size="m" onClick={() => setStagedDocs(d => d.filter(x => x.id !== doc.id))} title="Удалить">
                           <Icon data={TrashBin} size={18} />
                         </Button>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <TextInput
+                          size="m"
+                          label="Номер документа *"
+                          placeholder="Напр. 123456"
+                          value={doc.number}
+                          onUpdate={value => setStagedDocs(d => d.map(x => x.id === doc.id ? { ...x, number: value } : x))}
+                        />
+                        <TextInput
+                          size="m"
+                          label="Серия"
+                          placeholder="Напр. AB"
+                          value={doc.series}
+                          onUpdate={value => setStagedDocs(d => d.map(x => x.id === doc.id ? { ...x, series: value } : x))}
+                        />
+                        <TextInput
+                          size="m"
+                          type="date"
+                          label="Дата выдачи"
+                          value={doc.issueDate}
+                          onUpdate={value => setStagedDocs(d => d.map(x => x.id === doc.id ? { ...x, issueDate: value } : x))}
+                        />
+                        <TextInput
+                          size="m"
+                          type="date"
+                          label="Срок действия"
+                          value={doc.expiryDate}
+                          onUpdate={value => setStagedDocs(d => d.map(x => x.id === doc.id ? { ...x, expiryDate: value } : x))}
+                        />
+                        <TextInput
+                          size="m"
+                          label="Кем выдан"
+                          placeholder="Напр. МВД РК"
+                          className="col-span-2"
+                          value={doc.issuedBy}
+                          onUpdate={value => setStagedDocs(d => d.map(x => x.id === doc.id ? { ...x, issuedBy: value } : x))}
+                        />
+                      </div>
                       </div>
                     ))
                   )}

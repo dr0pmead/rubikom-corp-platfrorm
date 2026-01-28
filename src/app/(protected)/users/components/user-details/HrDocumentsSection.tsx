@@ -1,14 +1,12 @@
 "use client";
 
-import React from "react";
-import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Icon } from "@gravity-ui/uikit";
+import { useRef, useState } from "react";
+import { Button, Icon, TextInput, Select } from "@gravity-ui/uikit";
 import { File as FileIcon, TrashBin, ArrowUpFromLine } from "@gravity-ui/icons";
+import { UploadCloud } from "lucide-react";
 import type { EmployeeDocumentDto } from "@/lib/hr/api";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
 
 const documentTypeOptions = [
     { value: "IdentityCard_KZ", content: "Удостоверение личности (KZ)" },
@@ -37,7 +35,7 @@ interface HrDocumentsSectionProps {
     onDeleteDocument: (id: string) => void;
     canEditHr: boolean;
     userId: string;
-    getHrFileUrl: (userId: string, fileId: string) => string;
+    onDownloadFile: (userId: string, fileId: string, name?: string) => Promise<{ ok: true } | { ok: false; status: number; error: string }>;
 }
 
 export function HrDocumentsSection({
@@ -51,135 +49,191 @@ export function HrDocumentsSection({
     onDeleteDocument,
     canEditHr,
     userId,
-    getHrFileUrl,
+    onDownloadFile,
 }: HrDocumentsSectionProps) {
+    const [isDragging, setIsDragging] = useState(false);
+    const [downloadingId, setDownloadingId] = useState<string | null>(null);
+    const fileInputRef = useRef<HTMLInputElement>(null);
+    const canSubmit = docForm.number.trim().length > 0 && !docUploading;
+
+    const labelClass = "text-[11px] font-semibold text-foreground/70 flex items-center mb-1.5";
+    const sectionTitleClass = "text-xs font-bold text-muted-foreground uppercase tracking-wider mb-4";
+
+    async function handleDownload(fileId: string, name?: string) {
+        setDownloadingId(fileId);
+        try {
+            const res = await onDownloadFile(userId, fileId, name);
+            if (!res.ok) {
+                toast.error(res.error);
+            }
+        } finally {
+            setDownloadingId((prev) => (prev === fileId ? null : prev));
+        }
+    }
+
     return (
-        <div className="space-y-8">
+        <div className="space-y-12">
             {/* Upload Document Form */}
             {canEditHr && (
-                <div className="rounded-[32px] border border-zinc-800/60 bg-zinc-900/20 p-8 space-y-8">
-                    <SectionSubHeader title="Новый документ" />
+                <div className="space-y-6">
+                    <div className={sectionTitleClass}>Новый документ</div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
-                        <div className="md:col-span-4">
-                            <FormField label="Тип документа">
+                    <div className="space-y-6">
+                        <div className="w-full md:w-[400px]">
+                            <FormField label="Тип документа" className={labelClass}>
                                 <Select
-                                    value={docForm.type}
-                                    onValueChange={(v) => setDocForm({ ...docForm, type: v })}
-                                >
-                                    <SelectTrigger>
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {documentTypeOptions.map(opt => (
-                                            <SelectItem key={opt.value} value={opt.value}>{opt.content}</SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
+                                    value={[docForm.type]}
+                                    onUpdate={(v) => setDocForm({ ...docForm, type: v[0] })}
+                                    options={documentTypeOptions}
+                                    placeholder="Выберите тип документа"
+                                    width="max"
+                                    size="l"
+                                    view="normal"
+                                />
                             </FormField>
                         </div>
 
-                        <div className="md:col-span-8 grid grid-cols-2 gap-4">
-                            <FormField label="Серия">
-                                <Input
-                                    value={docForm.series}
-                                    onChange={(e) => setDocForm({ ...docForm, series: e.target.value })}
-                                    placeholder="—"
-                                    className="font-mono"
-                                />
-                            </FormField>
-                            <FormField label="Номер">
-                                <Input
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <FormField label="Номер документа *" className={labelClass}>
+                                <TextInput
                                     value={docForm.number}
-                                    onChange={(e) => setDocForm({ ...docForm, number: e.target.value })}
-                                    placeholder="0000000"
-                                    className="font-mono"
+                                    onUpdate={(v) => setDocForm({ ...docForm, number: v })}
+                                    placeholder="Номер"
+                                    size="l"
+                                    view="normal"
+                                />
+                            </FormField>
+                            <FormField label="Серия" className={labelClass}>
+                                <TextInput
+                                    value={docForm.series}
+                                    onUpdate={(v) => setDocForm({ ...docForm, series: v })}
+                                    placeholder="Серия"
+                                    size="l"
+                                    view="normal"
+                                />
+                            </FormField>
+                            <FormField label="Дата выдачи" className={labelClass}>
+                                <TextInput
+                                    type="date"
+                                    value={docForm.issueDate}
+                                    onUpdate={(v) => setDocForm({ ...docForm, issueDate: v })}
+                                    size="l"
+                                    view="normal"
+                                />
+                            </FormField>
+                            <FormField label="Срок действия" className={labelClass}>
+                                <TextInput
+                                    type="date"
+                                    value={docForm.expiryDate}
+                                    onUpdate={(v) => setDocForm({ ...docForm, expiryDate: v })}
+                                    size="l"
+                                    view="normal"
+                                />
+                            </FormField>
+                            <FormField label="Кем выдан" className={labelClass}>
+                                <TextInput
+                                    value={docForm.issuedBy}
+                                    onUpdate={(v) => setDocForm({ ...docForm, issuedBy: v })}
+                                    placeholder="Орган выдачи"
+                                    size="l"
+                                    view="normal"
                                 />
                             </FormField>
                         </div>
-                    </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                        <FormField label="Кем выдан">
-                            <Input
-                                value={docForm.issuedBy}
-                                onChange={(e) => setDocForm({ ...docForm, issuedBy: e.target.value })}
-                                placeholder="МВД РК"
+                        <div
+                            className={cn(
+                                "border-2 border-dashed rounded-xl p-8 transition-all text-center cursor-pointer group/drop",
+                                isDragging ? "border-primary bg-primary/5" : "border-border hover:border-primary/50 hover:bg-muted/50"
+                            )}
+                            onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+                            onDragLeave={() => setIsDragging(false)}
+                            onDrop={(e) => {
+                                e.preventDefault();
+                                setIsDragging(false);
+                                if (e.dataTransfer.files?.length) setDocFile(e.dataTransfer.files[0]);
+                            }}
+                            onClick={() => fileInputRef.current?.click()}
+                        >
+                            <input
+                                ref={fileInputRef}
+                                type="file"
+                                accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.jpg,.jpeg,.png"
+                                hidden
+                                onChange={(e) => e.target.files?.length && setDocFile(e.target.files[0])}
                             />
-                        </FormField>
-                        <FormField label="Дата выдачи">
-                            <Input
-                                type="date"
-                                value={docForm.issueDate}
-                                onChange={(e) => setDocForm({ ...docForm, issueDate: e.target.value })}
-                            />
-                        </FormField>
-                        <FormField label="Действует до">
-                            <Input
-                                type="date"
-                                value={docForm.expiryDate}
-                                onChange={(e) => setDocForm({ ...docForm, expiryDate: e.target.value })}
-                            />
-                        </FormField>
-                    </div>
-
-                    <div className="pt-2 flex flex-col md:flex-row items-end gap-6 border-t border-zinc-800/40">
-                        <FormField label="Скан документа" className="flex-1 w-full">
-                            <label className="flex items-center gap-3 px-4 py-3 border border-zinc-800 bg-zinc-950 rounded-[12px] cursor-pointer hover:border-zinc-600 transition-colors group/upload w-full">
-                                <Icon data={ArrowUpFromLine} size={16} className="text-zinc-500 group-hover/upload:text-zinc-300 transition-colors" />
-                                <span className="text-[13px] font-medium text-zinc-400 group-hover/upload:text-zinc-200 transition-colors truncate flex-1">
-                                    {docFile ? docFile.name : "Нажмите, чтобы выбрать файл..."}
-                                </span>
-                                <input type="file" hidden onChange={(e) => setDocFile(e.target.files?.[0] || null)} />
-                            </label>
-                        </FormField>
+                            <div className="flex flex-col items-center gap-3 text-muted-foreground">
+                                <div className={cn("p-3 rounded-full transition-colors", isDragging ? "bg-primary/20 text-primary" : "bg-muted/50 group-hover/drop:text-primary")}>
+                                    <UploadCloud size={24} />
+                                </div>
+                                <div className="text-sm">
+                                    <span className="font-semibold text-foreground">Нажмите для загрузки</span> или перетащите файл
+                                </div>
+                                {docFile && (
+                                    <div className="flex items-center gap-2 text-sm text-primary font-bold mt-2 bg-primary/10 px-3 py-1.5 rounded-md">
+                                        <Icon data={FileIcon} size={16} />
+                                        {docFile.name}
+                                    </div>
+                                )}
+                            </div>
+                        </div>
 
                         <Button
-                            size="lg"
+                            size="l"
+                            view="action"
                             onClick={onAddDocument}
-                            disabled={docUploading}
-                            className="w-full md:w-auto rounded-[14px] font-bold px-10 h-[50px] bg-zinc-100 text-zinc-950 hover:bg-white shadow-lg shadow-black/20"
+                            loading={docUploading}
+                            disabled={!canSubmit}
+                            className="w-full"
                         >
-                            {docUploading ? "Загрузка..." : "Сохранить"}
+                            Сохранить документ
                         </Button>
                     </div>
                 </div>
             )}
 
             {/* Documents List */}
-            <div className="grid grid-cols-1 gap-4">
+            <div className="space-y-6">
+                <div className={sectionTitleClass}>Загруженные документы</div>
+
                 {documents.length === 0 ? (
-                    <div className="py-24 flex flex-col items-center justify-center border-2 border-dashed border-zinc-800/40 rounded-[32px] bg-zinc-950/20">
-                        <div className="text-[14px] font-medium text-zinc-600">Основные документы не загружены</div>
+                    <div className="py-12 flex flex-col items-center justify-center border-dashed border border-border/60 rounded-lg">
+                        <div className="text-[13px] text-muted-foreground italic">Основные документы не загружены</div>
                     </div>
                 ) : (
                     documents.map((doc) => {
                         const typeLabel = documentTypeOptions.find(opt => opt.value === doc.type)?.content || doc.type;
+                        const isLocked = !!doc.scanFileId;
 
                         return (
-                            <div key={doc.id} className="group/doc rounded-[32px] border border-zinc-800/60 bg-zinc-900/20 p-6 flex flex-col md:flex-row items-start md:items-center gap-6 hover:border-zinc-700 hover:bg-zinc-950/40 transition-all">
-                                <div className="h-16 w-16 shrink-0 rounded-[20px] bg-zinc-950 border border-zinc-800 flex items-center justify-center text-zinc-600 group-hover/doc:text-zinc-400 transition-colors shadow-inner">
-                                    <Icon data={FileIcon} size={32} />
+                            <div key={doc.id} className="group/doc rounded-lg border border-border bg-background p-5 flex flex-col md:flex-row items-start md:items-center gap-6 hover:border-foreground/20 transition-all shadow-sm">
+                                <div className="h-14 w-14 shrink-0 rounded-md bg-muted/20 border border-border flex items-center justify-center text-primary/70">
+                                    <Icon data={FileIcon} size={28} />
                                 </div>
 
                                 <div className="flex-1 min-w-0 w-full">
                                     <div className="flex flex-wrap items-center gap-3">
-                                        <span className="text-[16px] font-bold text-zinc-100">{typeLabel}</span>
-                                        <span className="px-2.5 py-1 rounded-[8px] bg-zinc-950 border border-zinc-800/60 text-[11px] font-mono text-zinc-400">
+                                        <span className="text-[15px] font-bold text-foreground">{typeLabel}</span>
+                                        <span className="px-2 py-0.5 rounded-md bg-muted/40 border border-border text-[11px] font-mono text-muted-foreground">
                                             {doc.series ? `${doc.series} ` : ""}№ {doc.number}
                                         </span>
+                                        {isLocked && (
+                                            <span className="px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-300 text-[11px] font-semibold border border-emerald-500/30">
+                                                Защищено
+                                            </span>
+                                        )}
                                     </div>
                                     <div className="flex flex-wrap items-center gap-x-6 gap-y-2 mt-2">
-                                        <div className="text-[11px] text-zinc-500 font-medium flex items-center gap-2">
-                                            <span className="uppercase tracking-tighter opacity-50 font-bold">Выдан:</span>
-                                            <span className="text-zinc-400">{doc.issuedBy || "—"}</span>
-                                            {doc.issueDate && <span className="opacity-40">|</span>}
+                                        <div className="text-[12px] text-muted-foreground font-medium flex items-center gap-2">
+                                            <span className="uppercase tracking-tighter opacity-60 font-bold text-[10px]">Выдан:</span>
+                                            <span className="text-foreground">{doc.issuedBy || "—"}</span>
+                                            {doc.issueDate && <span className="opacity-30">|</span>}
                                             {doc.issueDate && <span>{doc.issueDate}</span>}
                                         </div>
                                         {doc.expiryDate && (
-                                            <div className="text-[11px] text-zinc-500 font-medium flex items-center gap-2">
-                                                <span className="uppercase tracking-tighter opacity-50 font-bold">Действует до:</span>
-                                                <span className="text-zinc-400">{doc.expiryDate}</span>
+                                            <div className="text-[12px] text-muted-foreground font-medium flex items-center gap-2">
+                                                <span className="uppercase tracking-tighter opacity-60 font-bold text-[10px]">Действует до:</span>
+                                                <span className="text-foreground">{doc.expiryDate}</span>
                                             </div>
                                         )}
                                     </div>
@@ -187,23 +241,24 @@ export function HrDocumentsSection({
 
                                 <div className="flex items-center gap-3 w-full md:w-auto mt-2 md:mt-0">
                                     {doc.scanFileId && (
-                                        <a
-                                            href={getHrFileUrl(userId, doc.scanFileId)}
-                                            target="_blank"
-                                            rel="noreferrer"
-                                            className="flex-1 md:flex-none h-10 px-5 rounded-[12px] bg-zinc-950 border border-zinc-800 text-[12px] font-bold text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-all flex items-center justify-center whitespace-nowrap"
+                                        <Button
+                                            view="outlined"
+                                            size="m"
+                                            loading={downloadingId === doc.scanFileId}
+                                            onClick={() => handleDownload(doc.scanFileId, doc.number)}
+                                            className="flex-1 md:flex-none h-9 px-4 text-[12px] font-bold whitespace-nowrap"
                                         >
                                             Скачать скан
-                                        </a>
+                                        </Button>
                                     )}
-                                    {canEditHr && (
+                                    {canEditHr && !isLocked && (
                                         <Button
                                             variant="ghost"
                                             size="icon"
                                             onClick={() => onDeleteDocument(doc.id)}
-                                            className="h-10 w-10 rounded-[12px] text-zinc-600 hover:text-red-400 hover:bg-red-400/10 opacity-0 group-hover/doc:opacity-100 transition-opacity"
+                                            className="h-9 w-9 rounded-md text-muted-foreground/60 hover:text-destructive hover:bg-destructive/10"
                                         >
-                                            <Icon data={TrashBin} size={20} />
+                                            <Icon data={TrashBin} size={18} />
                                         </Button>
                                     )}
                                 </div>
@@ -212,24 +267,16 @@ export function HrDocumentsSection({
                     })
                 )}
             </div>
-        </div>
+        </div >
     );
 }
 
-function SectionSubHeader({ title }: { title: string }) {
+function FormField({ label, children, className, labelClass }: { label: string; children: React.ReactNode; className?: string, labelClass?: string }) {
     return (
-        <h3 className="text-[10px] font-bold text-zinc-500 uppercase tracking-[0.25em] ml-1 mb-1">
-            {title}
-        </h3>
-    );
-}
-
-function FormField({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
-    return (
-        <div className={cn("space-y-2.5", className)}>
-            <Label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest ml-1">
+        <div className={cn("space-y-1", className)}>
+            <label className={labelClass ?? "text-[11px] font-semibold text-foreground/70 flex items-center mb-1.5"}>
                 {label}
-            </Label>
+            </label>
             {children}
         </div>
     );

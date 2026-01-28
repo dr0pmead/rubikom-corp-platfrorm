@@ -13,6 +13,9 @@ import { useFlowStore } from '../store';
 interface VisualRendererProps {
     layoutResult: LayoutResult;
     onNodePointerDown: (nodeId: string, pointer: { x: number, y: number }, offset: { x: number, y: number }) => void;
+    onNodeDelete?: (id: string) => void;
+    onNodeRename?: (id: string, newTitle: string) => void;
+    onNodeSettings?: (id: string) => void;
 }
 
 // --- SUBCOMPONENTS ---
@@ -79,7 +82,14 @@ const RouteLayer = memo(({ paths, buses }: { paths: RenderPathState[], buses: La
     );
 });
 
-const VisualNodeComponent = memo(({ nodeState, onNodePointerDown }: { nodeState: RenderNodeState, onNodePointerDown: (id: string, pointer: { x: number, y: number }, offset: { x: number, y: number }) => void }) => {
+const VisualNodeComponent = memo((props: {
+    nodeState: RenderNodeState;
+    onNodePointerDown: (id: string, pointer: { x: number, y: number }, offset: { x: number, y: number }) => void;
+    onDelete?: (id: string) => void;
+    onInlineRename?: (id: string, newTitle: string) => void;
+    onOpenSettings?: (id: string) => void;
+}) => {
+    const { nodeState, onNodePointerDown } = props;
 
     const flowNode: FlowNode = {
         id: nodeState.id,
@@ -175,7 +185,13 @@ const VisualNodeComponent = memo(({ nodeState, onNodePointerDown }: { nodeState:
                 className="w-full h-full flex justify-center pointer-events-auto flow-node-entity"
                 onPointerDown={handlePointerDown}
             >
-                <NodeCard node={flowNode} canDrag={!isStartEnd} />
+                <NodeCard
+                    node={flowNode}
+                    canDrag={!isStartEnd}
+                    onDelete={props.onDelete}
+                    onInlineRename={props.onInlineRename}
+                    onOpenSettings={props.onOpenSettings}
+                />
             </div>
         </motion.div>
     );
@@ -183,7 +199,15 @@ const VisualNodeComponent = memo(({ nodeState, onNodePointerDown }: { nodeState:
 
 // --- MAIN EXPORT ---
 
-export const VisualRenderer = ({ layoutResult, renderState, onNodePointerDown, draggingNodeId }: VisualRendererProps & { renderState: RenderState, draggingNodeId?: string | null }) => {
+export const VisualRenderer = ({
+    layoutResult,
+    renderState,
+    onNodePointerDown,
+    draggingNodeId,
+    onNodeDelete,
+    onNodeRename,
+    onNodeSettings
+}: VisualRendererProps & { renderState: RenderState, draggingNodeId?: string | null }) => {
 
     const nodes = React.useMemo(() => Array.from(renderState.nodes.values()), [renderState]);
     const paths = React.useMemo(() => Array.from(renderState.paths.values()), [renderState]);
@@ -200,6 +224,9 @@ export const VisualRenderer = ({ layoutResult, renderState, onNodePointerDown, d
                         key={nodeState.layoutId}
                         nodeState={nodeState}
                         onNodePointerDown={onNodePointerDown}
+                        onDelete={onNodeDelete}
+                        onInlineRename={onNodeRename}
+                        onOpenSettings={onNodeSettings}
                     />
                 ))}
             </AnimatePresence>

@@ -302,11 +302,19 @@ const layoutNodeRecursive = (
 
         // Interactive Slot (Middle)
         // This is where the user clicks/drops to insert
-        createAnchor(ctx, `slot-${node.id}`, 'slot', nodeX, slotY, node.id, 'linear-next', {
-            parentNodeId: node.id,
-            containerType: 'main',
-            isInteractive: true
-        });
+
+        // CONSTRAINT: Lock Start Node
+        // Do not allow inserting before the user's Root Node (effectively "above start").
+        // Only allow if the flow is empty (system-start -> system-end).
+        const isBlockedStart = node.id === 'system-start' && node.next !== 'system-end';
+
+        if (!isBlockedStart) {
+            createAnchor(ctx, `slot-${node.id}`, 'slot', nodeX, slotY, node.id, 'linear-next', {
+                parentNodeId: node.id,
+                containerType: 'main',
+                isInteractive: true
+            });
+        }
 
         // Virtual Anchor for Next Node Layout
         // This is NOT interactive, it just tells the recursion where to place the next node
@@ -321,7 +329,7 @@ const layoutNodeRecursive = (
 
 // --- FLOW STITCHER ---
 
-const stitchFlows = (routes: LayoutRoute[]): { flows: any[] } => {
+const stitchFlows = (routes: LayoutRoute[]): { flows: import('./LayoutEngine.types').FlowPath[] } => {
     // Helper: Spatial Key
     const pKey = (p: { x: number; y: number }) => `${Math.round(p.x)},${Math.round(p.y)}`;
 
@@ -339,7 +347,7 @@ const stitchFlows = (routes: LayoutRoute[]): { flows: any[] } => {
         routesByEnd.get(end)!.push(r);
     });
 
-    const flows: any[] = [];
+    const flows: import('./LayoutEngine.types').FlowPath[] = [];
     const usedRoutes = new Set<string>();
 
     routes.forEach(startRoute => {
@@ -362,7 +370,12 @@ const stitchFlows = (routes: LayoutRoute[]): { flows: any[] } => {
 
             let curr: LayoutRoute | undefined = startRoute;
             const pathPoints: { x: number; y: number }[] = [];
-            const flowId = `flow-chain-${curr.id}`;
+
+            // STABLE ID LOGIC:
+            // "ID FlowPath does not change"
+            // We use the ID of the starting route. If the starting route ID is stable (e.g. 'link-root', 'flow-leg-X-Y'),
+            // then the Flow ID 'flow-{startRoute.id}' will be stable as long as the start of the chain persists.
+            const flowId = `flow-${curr.id}`;
 
             while (curr) {
                 usedRoutes.add(curr.id);

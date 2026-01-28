@@ -129,7 +129,16 @@ export const applyIntent = (
     let nextNodes = { ...currentNodes };
     let nextRootId = currentRootId;
 
+    if (!intent || !intent.type) {
+        console.warn('applyIntent called with invalid intent:', intent);
+        return { nodes: nextNodes, rootId: nextRootId };
+    }
+
     if (intent.type === 'INSERT') {
+        if (!intent.target) {
+            console.error('INSERT intent missing specific target', intent);
+            return { nodes: nextNodes, rootId: nextRootId };
+        }
         const newNodeId = intent.tempId || crypto.randomUUID();
 
         // Create Node

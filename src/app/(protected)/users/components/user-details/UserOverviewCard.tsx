@@ -12,88 +12,76 @@ interface UserOverviewCardProps {
 export function UserOverviewCard({ user, isTargetRoot = false }: UserOverviewCardProps) {
     const fullName = [user.lastName, user.firstName, user.middleName].filter(Boolean).join(" ");
 
+    const labelClass = "text-[11px] text-muted-foreground uppercase tracking-wider font-bold mb-1";
+    const valueClass = "text-[13px] font-medium text-foreground";
+    const sectionTitleClass = "text-xs font-bold text-muted-foreground uppercase tracking-wider mb-4";
+
     return (
-        <div className="rounded-[20px] border border-border/50 bg-surface shadow-sm overflow-hidden">
-            <div className="px-5 py-4 border-b border-border/40 flex items-center justify-between bg-card/10">
+        <div className="px-1 space-y-6">
+            {/* Header */}
+            <div className="flex items-center justify-between pb-6 border-b border-border/40">
                 <div>
-                    <div className="text-[14px] font-semibold text-foreground">Карточка пользователя</div>
-                    <div className="text-[12px] text-foreground/50">Основные данные учетной записи</div>
+                    <h3 className="text-lg font-bold tracking-tight text-foreground">Карточка пользователя</h3>
+                    <p className="text-[13px] text-muted-foreground mt-1">Основные данные учетной записи</p>
                 </div>
             </div>
 
-            <div className="p-5">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <section>
+                    <div className={sectionTitleClass}>Личные данные</div>
                     <div className="space-y-4">
                         <div>
-                            <div className="text-[11px] text-foreground/40 uppercase tracking-widest font-bold">ФИО</div>
-                            <div className="text-[15px] font-semibold text-foreground mt-0.5 leading-tight">
-                                {fullName || <span className="text-foreground/20 italic font-normal">не указано</span>}
+                            <div className={labelClass}>ФИО</div>
+                            <div className="text-[15px] font-semibold text-foreground leading-tight">
+                                {fullName || <span className="text-muted-foreground italic font-normal">не указано</span>}
                             </div>
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                        <div className="grid grid-cols-2 gap-4">
                             <div>
-                                <div className="text-[11px] text-foreground/40 uppercase tracking-widest font-bold">Логин</div>
-                                <div className="mt-1">
-                                    <span className="text-[13px] font-mono text-foreground/80 bg-muted/40 px-2 py-0.5 rounded-[6px]">
-                                        {user.login || "—"}
-                                    </span>
-                                </div>
+                                <div className={labelClass}>Логин</div>
+                                <div className="font-mono text-[13px]">{user.login || "—"}</div>
                             </div>
                             <div>
-                                <div className="text-[11px] text-foreground/40 uppercase tracking-widest font-bold">Email</div>
-                                <div className="mt-1 text-[14px] text-foreground/80 font-medium">{user.email || "—"}</div>
+                                <div className={labelClass}>Email</div>
+                                <div className={valueClass}>{user.email || "—"}</div>
                             </div>
                         </div>
                     </div>
+                </section>
 
+                <section>
+                    <div className={sectionTitleClass}>Системная информация</div>
                     <div className="space-y-4">
                         <div>
-                            <div className="text-[11px] text-foreground/40 uppercase tracking-widest font-bold">Уникальный ID</div>
-                            <div className="mt-1 text-[12px] font-mono text-foreground/40 break-all leading-none">{user.userId}</div>
+                            <div className={labelClass}>Уникальный ID</div>
+                            <div className="text-[11px] font-mono text-muted-foreground break-all">{user.userId}</div>
                         </div>
 
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-1">
-                            <div className="col-span-1">
-                                <div className="text-[11px] text-foreground/40 uppercase tracking-widest font-bold mb-1.5">Статус</div>
-                                <div className="text-[13px] text-foreground/80 font-semibold">{user.status || "—"}</div>
+                        <div className="grid grid-cols-2 gap-4">
+                            <div>
+                                <div className={labelClass}>Статус</div>
+                                <div className={valueClass}>{user.status || "—"}</div>
                             </div>
-                            <div className="col-span-1">
-                                <div className="text-[11px] text-foreground/40 uppercase tracking-widest font-bold mb-1.5">ROOT</div>
-                                <div className={cn(
-                                    "text-[10px] px-2 py-0.5 rounded-full font-bold inline-block w-fit border",
-                                    isTargetRoot
-                                        ? "bg-primary/10 text-primary border-primary/20"
-                                        : "bg-muted/50 text-foreground/30 border-transparent"
-                                )}>
-                                    {isTargetRoot ? "YES" : "NO"}
-                                </div>
-                            </div>
-                            <div className="col-span-1">
-                                <div className="text-[11px] text-foreground/40 uppercase tracking-widest font-bold mb-1.5">Активен</div>
-                                <div className={cn(
-                                    "text-[10px] px-2 py-0.5 rounded-full font-bold inline-block w-fit border",
-                                    user.isActive
-                                        ? "bg-success/10 text-success border-success/20"
-                                        : "bg-destructive/10 text-destructive border-destructive/20"
-                                )}>
-                                    {user.isActive ? "ACTIVE" : "INACTIVE"}
-                                </div>
-                            </div>
-                            <div className="col-span-1">
-                                <div className="text-[11px] text-foreground/40 uppercase tracking-widest font-bold mb-1.5">Блок</div>
-                                <div className={cn(
-                                    "text-[10px] px-2 py-0.5 rounded-full font-bold inline-block w-fit border",
-                                    user.isBlocked
-                                        ? "bg-destructive/10 text-destructive border-destructive/20"
-                                        : "bg-success/10 text-success border-success/20"
-                                )}>
-                                    {user.isBlocked ? "BLOCKED" : "CLEAR"}
+                            <div>
+                                <div className={labelClass}>Активность</div>
+                                <div className="flex gap-2">
+                                    {user.isActive ? (
+                                        <span className="text-[10px] font-bold text-emerald-600 bg-emerald-500/10 px-2 py-0.5 rounded-md border border-emerald-500/20">ACTIVE</span>
+                                    ) : (
+                                        <span className="text-[10px] font-bold text-muted-foreground bg-muted px-2 py-0.5 rounded-md">INACTIVE</span>
+                                    )}
+                                    {user.isBlocked && (
+                                        <span className="text-[10px] font-bold text-destructive bg-destructive/10 px-2 py-0.5 rounded-md border border-destructive/20">BLOCKED</span>
+                                    )}
+                                    {isTargetRoot && (
+                                        <span className="text-[10px] font-bold text-purple-600 bg-purple-500/10 px-2 py-0.5 rounded-md border border-purple-500/20">ROOT</span>
+                                    )}
                                 </div>
                             </div>
                         </div>
                     </div>
-                </div>
+                </section>
             </div>
         </div>
     );

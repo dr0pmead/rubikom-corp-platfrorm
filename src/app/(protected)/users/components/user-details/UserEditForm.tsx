@@ -74,9 +74,12 @@ export function UserEditForm({ user, canManageUsers, isViewingSelf }: UserEditFo
         }
     };
 
+    const labelClass = "text-[11px] font-semibold text-foreground/70 pl-0.5 flex items-center";
+    const sectionTitleClass = "text-xs font-bold text-muted-foreground uppercase tracking-wider mb-4";
+
     if (!canManageUsers) {
         return (
-            <div className="rounded-[20px] border border-border/50 bg-surface px-6 py-8 shadow-sm">
+            <div className="rounded-[16px] border border-border/50 bg-muted/20 px-6 py-8 shadow-sm">
                 <LockCard title="Нет прав на редактирование">
                     Нужны права <code className="text-foreground/80">users.manage</code> (или ROOT <code className="text-foreground/80">*</code>) для изменения данных.
                 </LockCard>
@@ -85,11 +88,12 @@ export function UserEditForm({ user, canManageUsers, isViewingSelf }: UserEditFo
     }
 
     return (
-        <div className="rounded-[20px] border border-border/50 bg-surface shadow-sm overflow-hidden">
-            <div className="px-6 py-5 border-b border-border/40 flex items-center justify-between bg-card/5">
+        <div className="space-y-8 px-1">
+            {/* Header Section (Inline) */}
+            <div className="flex items-center justify-between pb-6 border-b border-border/40">
                 <div>
-                    <div className="text-[14px] font-semibold text-foreground">Редактирование</div>
-                    <p className="text-[12px] text-foreground/50 mt-0.5">
+                    <h3 className="text-lg font-bold tracking-tight text-foreground">Редактирование профиля</h3>
+                    <p className="text-[13px] text-muted-foreground mt-1">
                         Обновите ФИО, логин и контактные данные.
                         {isViewingSelf && " Вы редактируете свой профиль."}
                     </p>
@@ -99,48 +103,51 @@ export function UserEditForm({ user, canManageUsers, isViewingSelf }: UserEditFo
                     size="l"
                     loading={isSaving}
                     onClick={handleSave}
-                    className="rounded-[12px] px-6"
+                    className="px-6 font-bold"
                 >
-                    Сохранить
+                    Сохранить изменения
                 </Button>
             </div>
 
-            <div className="p-6 space-y-8">
+            <div className="grid grid-cols-1 gap-8 max-w-[800px]">
                 {/* Person Data */}
                 <section>
-                    <div className="text-[11px] text-foreground/30 uppercase tracking-[0.15em] font-bold mb-4">Личные данные (Users)</div>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div className={sectionTitleClass}>Персональные данные (Users)</div>
+                    <div className="grid grid-cols-3 gap-4">
                         <div className="space-y-1.5">
-                            <label className="text-[12px] text-foreground/60 ml-1">Фамилия</label>
+                            <label className={labelClass}>Фамилия <span className="text-destructive ml-0.5">*</span></label>
                             <TextInput
                                 size="l"
+                                view="normal"
                                 value={draft.lastName}
                                 onUpdate={(v) => setDraft((p) => ({ ...p, lastName: v }))}
                                 placeholder="Фамилия"
                                 controlProps={{ maxLength: 64 }}
-                                className="rounded-[12px]"
+                                className="w-full"
                             />
                         </div>
                         <div className="space-y-1.5">
-                            <label className="text-[12px] text-foreground/60 ml-1">Имя</label>
+                            <label className={labelClass}>Имя <span className="text-destructive ml-0.5">*</span></label>
                             <TextInput
                                 size="l"
+                                view="normal"
                                 value={draft.firstName}
                                 onUpdate={(v) => setDraft((p) => ({ ...p, firstName: v }))}
                                 placeholder="Имя"
                                 controlProps={{ maxLength: 64 }}
-                                className="rounded-[12px]"
+                                className="w-full"
                             />
                         </div>
                         <div className="space-y-1.5">
-                            <label className="text-[12px] text-foreground/60 ml-1">Отчество</label>
+                            <label className={labelClass}>Отчество</label>
                             <TextInput
                                 size="l"
+                                view="normal"
                                 value={draft.middleName}
                                 onUpdate={(v) => setDraft((p) => ({ ...p, middleName: v }))}
                                 placeholder="Отчество"
                                 controlProps={{ maxLength: 64 }}
-                                className="rounded-[12px]"
+                                className="w-full"
                             />
                         </div>
                     </div>
@@ -148,45 +155,48 @@ export function UserEditForm({ user, canManageUsers, isViewingSelf }: UserEditFo
 
                 {/* Auth Data */}
                 <section>
-                    <div className="text-[11px] text-foreground/30 uppercase tracking-[0.15em] font-bold mb-4">Учетная запись (Auth)</div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <div className={sectionTitleClass}>Учетные данные (Auth)</div>
+                    <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-1.5">
-                            <label className="text-[12px] text-foreground/60 ml-1">Логин</label>
+                            <label className={labelClass}>Логин <span className="text-destructive ml-0.5">*</span></label>
                             <TextInput
                                 size="l"
+                                view="normal"
                                 value={draft.login}
                                 onUpdate={(v) => setDraft((p) => ({ ...p, login: sanitizeLogin(v) }))}
                                 placeholder="Логин"
                                 controlProps={{ maxLength: 64 }}
-                                className="rounded-[12px]"
+                                className="font-mono"
                             />
                         </div>
                         <div className="space-y-1.5">
-                            <label className="text-[12px] text-foreground/60 ml-1">Email</label>
+                            <label className={labelClass}>Email <span className="text-destructive ml-0.5">*</span></label>
                             <TextInput
                                 size="l"
+                                view="normal"
                                 value={draft.email}
                                 onUpdate={(v) => setDraft((p) => ({ ...p, email: v }))}
                                 placeholder="example@mail.com"
                                 type="email"
                                 controlProps={{ maxLength: 128 }}
-                                className="rounded-[12px]"
+                                className="font-mono"
                             />
                         </div>
                         <div className="space-y-1.5">
-                            <label className="text-[12px] text-foreground/60 ml-1">Телефон</label>
+                            <label className={labelClass}>Телефон</label>
                             <TextInput
                                 size="l"
+                                view="normal"
                                 value={draft.phone}
                                 onUpdate={(v) => setDraft((p) => ({ ...p, phone: sanitizePhone(v) }))}
                                 placeholder="+7 (___) ___ - __ - __"
                                 type="tel"
                                 controlProps={{ inputMode: "tel", pattern: "[0-9+()\\-\\s]*", maxLength: 18 }}
-                                className="rounded-[12px]"
+                                className="font-mono"
                             />
                         </div>
                     </div>
-                    <p className="mt-3 text-[12px] text-foreground/30 ml-1">
+                    <p className="mt-2 text-[12px] text-muted-foreground/60 ml-0.5">
                         * Телефон можно оставить пустым, если привязка по номеру не требуется.
                     </p>
                 </section>

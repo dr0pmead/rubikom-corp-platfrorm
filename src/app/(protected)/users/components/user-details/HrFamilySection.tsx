@@ -1,14 +1,12 @@
 "use client";
 
-import React from "react";
-import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Icon } from "@gravity-ui/uikit";
-import { Xmark, File as FileIcon, TrashBin, ArrowUpFromLine } from "@gravity-ui/icons";
+import { useState } from "react";
+import { Button, Icon, TextInput, Select } from "@gravity-ui/uikit";
+import { Xmark, File as FileIcon, TrashBin, ArrowUpFromLine, CloudArrowUpIn } from "@gravity-ui/icons";
+import { UploadCloud } from "lucide-react";
 import type { FamilyMemberDto } from "@/lib/hr/api";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
 
 const relationOptions = [
     { value: "SPOUSE", content: "Супруг(а)" },
@@ -34,7 +32,7 @@ interface HrFamilySectionProps {
     onDeleteFamilyDoc: (docId: string) => void;
     canEditHr: boolean;
     userId: string;
-    getHrFileUrl: (userId: string, fileId: string) => string;
+    onOpenFile: (userId: string, fileId: string) => Promise<{ ok: true } | { ok: false; status: number; error: string }>;
 }
 
 export function HrFamilySection({
@@ -50,49 +48,69 @@ export function HrFamilySection({
     onDeleteFamilyDoc,
     canEditHr,
     userId,
-    getHrFileUrl,
+    onOpenFile,
 }: HrFamilySectionProps) {
+    const [draggingMemberId, setDraggingMemberId] = useState<string | null>(null);
+    const [openingId, setOpeningId] = useState<string | null>(null);
+
+    const labelClass = "text-[11px] font-semibold text-foreground/70 flex items-center whitespace-nowrap";
+    const sectionTitleClass = "text-xs font-bold text-muted-foreground uppercase tracking-wider mb-4";
+
+    async function handleOpen(fileId: string) {
+        setOpeningId(fileId);
+        try {
+            const res = await onOpenFile(userId, fileId);
+            if (!res.ok) {
+                toast.error(res.error);
+            }
+        } finally {
+            setOpeningId((prev) => (prev === fileId ? null : prev));
+        }
+    }
+
     return (
-        <div className="space-y-8">
+        <div className="space-y-12">
             {/* Add Family Member Form */}
             {canEditHr && (
-                <div className="rounded-[32px] border border-zinc-800/60 bg-zinc-900/20 p-8 space-y-8">
-                    <SectionSubHeader title="Добавить члена семьи" />
-                    <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-end">
-                        <div className="md:col-span-3">
-                            <FormField label="Степень родства">
+                <div className="space-y-6">
+                    <div className={sectionTitleClass}>Добавить члена семьи</div>
+                    <div className="flex flex-col md:flex-row md:items-end gap-4">
+                        <div className="w-full md:w-[250px]">
+                            <FormField label="Степень родства" className={labelClass}>
                                 <Select
-                                    value={familyForm.relation}
-                                    onValueChange={(v) => setFamilyForm({ ...familyForm, relation: v })}
-                                >
-                                    <SelectTrigger>
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {relationOptions.map(opt => (
-                                            <SelectItem key={opt.value} value={opt.value}>{opt.content}</SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            </FormField>
-                        </div>
-                        <div className="md:col-span-6">
-                            <FormField label="ФИО">
-                                <Input
-                                    value={familyForm.fullName}
-                                    onChange={(e) => setFamilyForm({ ...familyForm, fullName: e.target.value })}
-                                    placeholder="Фамилия Имя Отчество"
+                                    value={[familyForm.relation]}
+                                    onUpdate={(v) => setFamilyForm({ ...familyForm, relation: v[0] })}
+                                    options={relationOptions}
+                                    placeholder="Родство"
+                                    width="max"
+                                    size="l"
+                                    view="normal"
                                 />
                             </FormField>
                         </div>
-                        <div className="md:col-span-3">
-                            <Button
-                                size="lg"
-                                onClick={onAddFamily}
-                                className="w-full rounded-[14px] font-bold bg-zinc-100 text-zinc-950 hover:bg-white transition-all shadow-lg shadow-black/20"
-                            >
-                                Добавить
-                            </Button>
+                        <div className="flex-1 min-w-0">
+                            <FormField label="ФИО" className={labelClass}>
+                                <TextInput
+                                    value={familyForm.fullName}
+                                    onUpdate={(v) => setFamilyForm({ ...familyForm, fullName: v })}
+                                    placeholder="Фамилия Имя Отчество"
+                                    size="l"
+                                    view="normal"
+                                    className="w-full"
+                                />
+                            </FormField>
+                        </div>
+                        <div className="w-full md:w-auto">
+                            <FormField label={<span className="opacity-0 select-none">.</span>} labelClass={labelClass}>
+                                <Button
+                                    size="l"
+                                    view="action"
+                                    onClick={onAddFamily}
+                                    className="w-full md:w-auto"
+                                >
+                                    Добавить
+                                </Button>
+                            </FormField>
                         </div>
                     </div>
                 </div>
@@ -100,81 +118,78 @@ export function HrFamilySection({
 
             {/* Family Members List */}
             <div className="space-y-6">
+                <div className={sectionTitleClass}>Список членов семьи</div>
+
                 {familyMembers.length === 0 ? (
-                    <div className="py-24 flex flex-col items-center justify-center border-2 border-dashed border-zinc-800/40 rounded-[32px] bg-zinc-950/20">
-                        <div className="text-[14px] font-medium text-zinc-600">Список членов семьи пуст</div>
+                    <div className="py-12 flex flex-col items-center justify-center border-dashed border border-border/60 rounded-lg">
+                        <div className="text-[13px] text-muted-foreground italic">Список членов семьи пуст</div>
                     </div>
                 ) : (
                     familyMembers.map((member) => (
-                        <div key={member.id} className="rounded-[32px] border border-zinc-800/60 bg-zinc-900/20 overflow-hidden shadow-sm group/card transition-all hover:border-zinc-800">
-                            <div className="px-8 py-5 border-b border-zinc-800/40 flex items-center justify-between bg-zinc-950/30">
+                        <div key={member.id} className="rounded-lg border border-border bg-background shadow-sm hover:border-foreground/20 transition-all overflow-hidden">
+                            <div className="px-6 py-4 border-b border-border/40 flex items-center justify-between bg-muted/20">
                                 <div>
-                                    <div className="text-[16px] font-bold text-zinc-100">{member.fullName}</div>
-                                    <div className="text-[10px] font-bold text-zinc-500 uppercase tracking-[0.15em] mt-1.5 flex items-center gap-2">
-                                        <span>{relationOptions.find(r => r.value === member.relation)?.content || member.relation}</span>
+                                    <div className="text-[15px] font-bold text-foreground">{member.fullName}</div>
+                                    <div className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.15em] mt-1.5 flex items-center gap-2">
+                                        <span className="text-primary/80">{relationOptions.find(r => r.value === member.relation)?.content || member.relation}</span>
                                         {member.birthDate && (
                                             <>
-                                                <span className="w-1 h-1 rounded-full bg-zinc-700"></span>
-                                                <span>{member.birthDate}</span>
+                                                <span className="w-1 h-1 rounded-full bg-border"></span>
+                                                <span className="font-mono">{member.birthDate}</span>
                                             </>
                                         )}
                                         {member.isDependent && (
                                             <>
-                                                <span className="w-1 h-1 rounded-full bg-zinc-700"></span>
-                                                <span className="text-zinc-400">Иждивенец</span>
+                                                <span className="w-1 h-1 rounded-full bg-border"></span>
+                                                <span className="text-orange-500">Иждивенец</span>
                                             </>
                                         )}
                                     </div>
                                 </div>
                                 {canEditHr && (
                                     <Button
-                                        variant="ghost"
-                                        size="icon"
+                                        view="flat"
+                                        size="l"
                                         onClick={() => onDeleteFamily(member.id)}
-                                        className="h-9 w-9 rounded-[10px] text-zinc-500 hover:text-red-400 hover:bg-red-400/10 transition-colors opacity-0 group-hover/card:opacity-100"
+                                        className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                                     >
-                                        <Icon data={TrashBin} size={18} />
+                                        <Icon data={TrashBin} size={16} />
                                     </Button>
                                 )}
                             </div>
 
-                            <div className="p-8 space-y-8">
+                            <div className="p-6 space-y-6">
                                 <div>
-                                    <SectionSubHeader title="Документы" />
+                                    <div className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest mb-3">Документы</div>
                                     {(!member.documents || member.documents.length === 0) ? (
-                                        <div className="text-[12px] text-zinc-600 italic mt-2">Нет загруженных документов</div>
+                                        <div className="text-[12px] text-muted-foreground italic">Нет загруженных документов</div>
                                     ) : (
-                                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-4">
+                                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                                             {member.documents.map((doc) => (
-                                                <div key={doc.id} className="group/doc flex items-center justify-between gap-4 p-4 rounded-[20px] border border-zinc-800/60 bg-zinc-950/60 hover:bg-zinc-950 hover:border-zinc-700 transition-all">
+                                                <div key={doc.id} className="group/doc flex items-center justify-between gap-3 p-3 rounded-md border border-border bg-muted/10 hover:bg-muted/30 transition-all">
                                                     <div className="flex items-center gap-3 overflow-hidden">
-                                                        <div className="p-2.5 rounded-[14px] bg-zinc-900 border border-zinc-800 text-zinc-400">
-                                                            <Icon data={FileIcon} size={18} />
+                                                        <div className="p-1.5 rounded-md bg-background border border-border text-primary/70">
+                                                            <Icon data={FileIcon} size={16} />
                                                         </div>
                                                         <div className="min-w-0">
-                                                            <div className="text-[13px] font-bold text-zinc-200 truncate">{doc.title}</div>
-                                                            <div className="text-[10px] font-medium text-zinc-500 truncate mt-0.5">{doc.fileName}</div>
+                                                            <div className="text-[13px] font-semibold text-foreground truncate">{doc.title}</div>
+                                                            <div className="text-[10px] text-muted-foreground truncate mt-0.5">{doc.fileName}</div>
                                                         </div>
                                                     </div>
-                                                    <div className="flex items-center gap-1 opacity-0 group-hover/doc:opacity-100 transition-opacity">
-                                                        <a
-                                                            href={getHrFileUrl(userId, doc.fileId)}
-                                                            target="_blank"
-                                                            rel="noreferrer"
-                                                            className="p-2 rounded-lg text-zinc-500 hover:text-zinc-200 hover:bg-zinc-800 transition-colors"
+                                                    <div className="flex items-center gap-2">
+                                                        <Button
+                                                            view="flat"
+                                                            size="s"
+                                                            loading={openingId === doc.fileId}
+                                                            onClick={() => handleOpen(doc.fileId)}
+                                                            className="h-7 w-7 p-0 text-muted-foreground hover:text-primary"
                                                             title="Открыть"
                                                         >
-                                                            <Icon data={ArrowUpFromLine} size={16} />
-                                                        </a>
-                                                        {canEditHr && (
-                                                            <button
-                                                                onClick={() => onDeleteFamilyDoc(doc.id)}
-                                                                className="p-2 rounded-lg text-zinc-600 hover:text-red-400 hover:bg-red-400/10 transition-colors"
-                                                                title="Удалить"
-                                                            >
-                                                                <Icon data={Xmark} size={16} />
-                                                            </button>
-                                                        )}
+                                                            <Icon data={ArrowUpFromLine} size={14} />
+                                                        </Button>
+                                                        <span className="px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-300 text-[10px] font-semibold border border-emerald-500/30">
+                                                            Защищено
+                                                        </span>
                                                     </div>
                                                 </div>
                                             ))}
@@ -184,39 +199,79 @@ export function HrFamilySection({
 
                                 {/* Document Upload for Member */}
                                 {canEditHr && (
-                                    <div className="pt-6 border-t border-zinc-800/30">
-                                        <div className="flex flex-col xl:flex-row items-end gap-6">
-                                            <FormField label="Файл документа" className="flex-1 w-full">
-                                                <label className="flex items-center gap-3 px-4 py-2.5 border border-zinc-800 bg-zinc-950 rounded-[12px] cursor-pointer hover:border-zinc-600 transition-colors group/upload w-full">
-                                                    <Icon data={ArrowUpFromLine} size={16} className="text-zinc-500 group-hover/upload:text-zinc-300 transition-colors" />
-                                                    <span className="text-[13px] font-medium text-zinc-400 group-hover/upload:text-zinc-200 transition-colors truncate flex-1">
-                                                        {familyDocDrafts[member.id]?.file?.name || "Выбрать файл..."}
-                                                    </span>
-                                                    <input
-                                                        type="file"
-                                                        hidden
-                                                        onChange={(e) => {
-                                                            const file = e.target.files?.[0] || null;
+                                    <div className="pt-4 border-t border-border/40">
+                                        <div className="pt-4 border-t border-border/40">
+                                            <div className="space-y-4">
+                                                <div className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest">Загрузить документ</div>
+
+                                                <div
+                                                    className={cn(
+                                                        "border-2 border-dashed rounded-xl p-6 transition-all text-center cursor-pointer group/drop relative",
+                                                        draggingMemberId === member.id ? "border-primary bg-primary/5" : "border-border hover:border-primary/50 hover:bg-muted/50"
+                                                    )}
+                                                    onDragOver={(e) => { e.preventDefault(); setDraggingMemberId(member.id); }}
+                                                    onDragLeave={() => setDraggingMemberId(null)}
+                                                    onDrop={(e) => {
+                                                        e.preventDefault();
+                                                        setDraggingMemberId(null);
+                                                        if (e.dataTransfer.files?.length) {
+                                                            const file = e.dataTransfer.files[0];
                                                             setFamilyDocDrafts({ ...familyDocDrafts, [member.id]: { ...familyDocDrafts[member.id], file } });
-                                                        }}
-                                                    />
-                                                </label>
-                                            </FormField>
-                                            <FormField label="Название" className="w-full xl:w-[320px]">
-                                                <Input
-                                                    placeholder="Напр. Свидетельство о рождении"
-                                                    value={familyDocDrafts[member.id]?.title || ""}
-                                                    onChange={(e) => setFamilyDocDrafts({ ...familyDocDrafts, [member.id]: { ...familyDocDrafts[member.id], title: e.target.value } })}
+                                                        }
+                                                    }}
+                                                    onClick={() => document.getElementById(`family-doc-${member.id}`)?.click()}
+                                                >
+                                                <input
+                                                    id={`family-doc-${member.id}`}
+                                                    type="file"
+                                                    accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.jpg,.jpeg,.png"
+                                                    hidden
+                                                    onChange={(e) => {
+                                                        const file = e.target.files?.[0] || null;
+                                                        setFamilyDocDrafts({ ...familyDocDrafts, [member.id]: { ...familyDocDrafts[member.id], file } });
+                                                    }}
                                                 />
-                                            </FormField>
-                                            <Button
-                                                variant="secondary"
-                                                onClick={() => onAddFamilyDoc(member.id)}
-                                                disabled={!familyDocDrafts[member.id]?.file || familyDocLoading[member.id]}
-                                                className="w-full xl:w-auto rounded-[12px] font-bold px-8 bg-zinc-800 hover:bg-zinc-700 text-zinc-200"
-                                            >
-                                                {familyDocLoading[member.id] ? "Загрузка..." : "Загрузить"}
-                                            </Button>
+                                                    <div className="flex flex-col items-center gap-3 text-muted-foreground">
+                                                        {!familyDocDrafts[member.id]?.file ? (
+                                                            <>
+                                                                <div className={cn("p-2 rounded-full transition-colors", draggingMemberId === member.id ? "bg-primary/20 text-primary" : "bg-muted/50 group-hover/drop:text-primary")}>
+                                                                    <UploadCloud size={20} />
+                                                                </div>
+                                                                <div className="text-xs">
+                                                                    <span className="font-semibold text-foreground">Загрузить скан</span>
+                                                                </div>
+                                                            </>
+                                                        ) : (
+                                                            <div className="flex items-center gap-2 text-sm text-primary font-bold bg-primary/10 px-3 py-1.5 rounded-md">
+                                                                <Icon data={FileIcon} size={16} />
+                                                                {familyDocDrafts[member.id]?.file?.name}
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                </div>
+
+                                                <div className="flex gap-4">
+                                                    <div className="flex-1">
+                                                        <TextInput
+                                                            placeholder="Название документа (напр. Свид-во о рождении)"
+                                                            value={familyDocDrafts[member.id]?.title || ""}
+                                                            onUpdate={(v) => setFamilyDocDrafts({ ...familyDocDrafts, [member.id]: { ...familyDocDrafts[member.id], title: v } })}
+                                                            size="l"
+                                                            view="normal"
+                                                            className="w-full"
+                                                        />
+                                                    </div>
+                                                    <Button
+                                                        view="action"
+                                                        size="l"
+                                                        onClick={() => onAddFamilyDoc(member.id)}
+                                                        disabled={!familyDocDrafts[member.id]?.file || familyDocLoading[member.id]}
+                                                        loading={familyDocLoading[member.id]}
+                                                    >
+                                                        Сохранить
+                                                    </Button>
+                                                </div>
+                                            </div>
                                         </div>
                                     </div>
                                 )}
@@ -229,20 +284,12 @@ export function HrFamilySection({
     );
 }
 
-function SectionSubHeader({ title }: { title: string }) {
+function FormField({ label, children, className, labelClass }: { label: React.ReactNode; children: React.ReactNode; className?: string, labelClass?: string }) {
     return (
-        <h3 className="text-[10px] font-bold text-zinc-500 uppercase tracking-[0.25em] ml-1 mb-1">
-            {title}
-        </h3>
-    );
-}
-
-function FormField({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
-    return (
-        <div className={cn("space-y-2.5", className)}>
-            <Label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest ml-1">
+        <div className={cn("flex flex-col gap-3", className)}>
+            <label className={labelClass ?? "text-[11px] font-semibold text-foreground/70 flex items-center whitespace-nowrap"}>
                 {label}
-            </Label>
+            </label>
             {children}
         </div>
     );

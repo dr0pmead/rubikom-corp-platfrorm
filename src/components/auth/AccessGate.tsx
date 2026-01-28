@@ -1,22 +1,26 @@
-"use client";
-
 import type { ReactNode } from "react";
 import { useAuthStore } from "@/lib/auth/store";
+import { Permission } from "@/lib/access/permissions";
 
 interface AccessGateProps {
-  p: string;
+  capability: Permission | Permission[];
   children: ReactNode;
   fallback?: ReactNode;
+  waitForLoad?: boolean;
 }
 
-export const AccessGate = ({ p, children, fallback = null }: AccessGateProps) => {
-  const permissions = useAuthStore((state) => state.permissions);
+export const AccessGate = ({ capability, children, fallback = null, waitForLoad = true }: AccessGateProps) => {
+  const { permissions, loaded } = useAuthStore((state) => state);
 
-  // Logic:
-  // 1. If admin ("*") -> allow all
-  // 2. Otherwise check specific permission
+  if (waitForLoad && !loaded) {
+    return null;
+  }
+
   const isRoot = permissions.includes("*");
-  const hasAccess = isRoot || permissions.includes(p);
+  const required = Array.isArray(capability) ? capability : [capability];
+
+  // Authorized if root OR has ANY of the required permissions
+  const hasAccess = isRoot || required.some(p => permissions.includes(p));
 
   if (hasAccess) {
     return <>{children}</>;

@@ -67,7 +67,7 @@ function parseContentDispositionFilename(header: string | null): string | null {
     return asciiMatch?.[1] ?? null;
 }
 
-async function fetchHrFile(
+export async function fetchHrFileBlob(
     userId: string,
     fileId: string,
     signal?: AbortSignal,
@@ -98,7 +98,7 @@ export async function downloadHrFile(
     fallbackName = "document",
     signal?: AbortSignal,
 ): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
-    const res = await fetchHrFile(userId, fileId, signal);
+    const res = await fetchHrFileBlob(userId, fileId, signal);
     if (!res.ok) return res;
 
     const url = URL.createObjectURL(res.blob);
@@ -117,7 +117,7 @@ export async function openHrFile(
     fileId: string,
     signal?: AbortSignal,
 ): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
-    const res = await fetchHrFile(userId, fileId, signal);
+    const res = await fetchHrFileBlob(userId, fileId, signal);
     if (!res.ok) return res;
 
     const url = URL.createObjectURL(res.blob);

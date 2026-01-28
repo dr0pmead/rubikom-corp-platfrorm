@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { UserListItem } from '../UsersTable/types';
 
-export type UserDetailsTab = "overview" | "access" | "hr";
+export type UserDetailsTab = "hr";
 
 interface UserDetailsState {
     isOpen: boolean;
@@ -17,9 +17,9 @@ interface UserDetailsState {
 export const useUserDetailsStore = create<UserDetailsState>((set) => ({
     isOpen: false,
     selectedUser: null,
-    activeTab: "overview",
+    activeTab: "hr",
 
-    openUser: (user, tab = "overview") =>
+    openUser: (user, tab = "hr") =>
         set({ isOpen: true, selectedUser: user, activeTab: tab }),
 
     closeUser: () =>

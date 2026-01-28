@@ -78,37 +78,110 @@ const layoutNodeRecursive = (
     // --- LOGIC SWITCH ---
 
     if ((node.type === 'condition' || node.type === 'switch') && node.branches && node.branches.length > 0) {
-        // --- CONDITION LOGIC ---
+        // --- CONDITION/SWITCH LOGIC ---
 
-        // 1. Bus
-        const busY = nodeY + ctx.config.BUS_OFFSET_Y + ctx.config.NODE_HEIGHT; // Stem length
-
-        // 2. Distribute
+        // Distribute Branches
         const branchWidths = nodeDims?.branchWidths || [];
         const dist = distributeBranches(nodeX, branchWidths, ctx);
 
-        // We still create the Bus entity for reference, but it's not the primary visual path.
-        createBus(ctx, `bus-${node.id}`, busY, dist.minX, dist.maxX);
+        // CONFIG: Adaptive Layout (Hybrid for 2+ branches)
+        const useSideExits = (node.type === 'condition' || node.type === 'switch') && node.branches.length >= 2;
+
+        // Determine Vertical Levels
+        const bottomOfParent = nodeY + ctx.config.NODE_HEIGHT;
+        let busY: number;
+        let valueTopY: number;
+
+        if (useSideExits) {
+            // Side Exit: "Bus" is effectively the horizontal line at Node Center Y
+            // But for vertical placement of children, we match the standard spacing
+            const standardBusY = bottomOfParent + ctx.config.BUS_OFFSET_Y;
+            valueTopY = standardBusY + ctx.config.VALUE_OFFSET_Y;
+
+            // We do NOT create a visual Bus entity for Side Exits
+        } else {
+            // Standard Bottom Exit
+            busY = bottomOfParent + ctx.config.BUS_OFFSET_Y;
+            valueTopY = busY + ctx.config.VALUE_OFFSET_Y;
+
+            // Visual Bus
+            createBus(ctx, `bus-${node.id}`, busY, dist.minX, dist.maxX);
+        }
 
         const branchResultAnchors: LayoutAnchor[] = [];
 
         node.branches.forEach((branch, i) => {
             const centerX = dist.branchCenters[i];
 
-            // Level 3: Value Anchor (Attached to Bus)
-            const valueTopY = busY + ctx.config.VALUE_OFFSET_Y;
+            // 5. Connect Parent -> Branch
+            let dropStartY = busY; // Default/Fallback
 
-            // 5. Connect Parent -> Bus -> Branches (CONTINUOUS ELBOW ROUTES)
-            // Instead of 1 Stem + 1 Bus + N Links, we draw N Full Paths from Parent to Branch.
-            // This ensures "Flow" continuity without relying on stitching magic for the T-Junction.
-            createRoute(ctx, `flow-leg-${node.id}-${i}`, 'elbow', [
-                { x: nodeX, y: nodeBottomY },      // 1. Start at Parent Output
-                { x: nodeX, y: busY },                // 2. Drop to Bus Level
-                { x: centerX, y: busY },           // 3. Travel Horizontally to Branch
-                { x: centerX, y: valueTopY }       // 4. Drop to Badge Top
-            ]);
+            if (useSideExits) {
+                // ADAPTIVE HYBRID ROUTING (Geometric)
+                const halfWidth = ctx.config.NODE_WIDTH / 2;
+                const nodeLeft = nodeX - halfWidth;
+                const nodeRight = nodeX + halfWidth;
+
+                // Threshold: strictly outside node bounds
+                const isStrictlyLeft = centerX <= nodeLeft;
+                const isStrictlyRight = centerX >= nodeRight;
+
+                if (isStrictlyLeft) {
+                    // LEFT BRANCH (Left Side Exit)
+                    const exitX = nodeLeft;
+                    const exitY = nodeY + ctx.config.NODE_HEIGHT / 2;
+                    dropStartY = exitY;
+
+                    createRoute(ctx, `flow-leg-${node.id}-${i}`, 'elbow', [
+                        { x: exitX, y: exitY },              // 1. Exit Left
+                        { x: centerX, y: exitY },            // 2. Horizontal to Column
+                        { x: centerX, y: valueTopY }         // 3. Drop to Badge
+                    ]);
+                } else if (isStrictlyRight) {
+                    // RIGHT BRANCH (Right Side Exit)
+                    const exitX = nodeRight;
+                    const exitY = nodeY + ctx.config.NODE_HEIGHT / 2;
+                    dropStartY = exitY;
+
+                    createRoute(ctx, `flow-leg-${node.id}-${i}`, 'elbow', [
+                        { x: exitX, y: exitY },              // 1. Exit Right
+                        { x: centerX, y: exitY },            // 2. Horizontal to Column
+                        { x: centerX, y: valueTopY }         // 3. Drop to Badge
+                    ]);
+                } else {
+                    // CENTER/UNDER BRANCHES (Bottom Center Exit)
+                    const turnY = bottomOfParent + ctx.config.BUS_OFFSET_Y;
+                    dropStartY = turnY;
+
+                    createRoute(ctx, `flow-leg-${node.id}-${i}`, 'elbow', [
+                        { x: nodeX, y: nodeBottomY },        // 1. Bottom Center (Start)
+                        { x: nodeX, y: turnY },              // 2. Drop to Turn Level
+                        { x: centerX, y: turnY },            // 3. Horizontal Adjust
+                        { x: centerX, y: valueTopY }         // 4. Drop to Badge
+                    ]);
+                }
+            } else {
+                // STANDARD BOTTOM-BUS ROUTING
+                dropStartY = busY;
+                createRoute(ctx, `flow-leg-${node.id}-${i}`, 'elbow', [
+                    { x: nodeX, y: nodeBottomY },      // 1. Start at Parent Output
+                    { x: nodeX, y: busY },             // 2. Drop to Bus Level
+                    { x: centerX, y: busY },           // 3. Travel Horizontally to Branch
+                    { x: centerX, y: valueTopY }       // 4. Drop to Badge Top
+                ]);
+            }
 
             const valueAnchor = createAnchor(ctx, `val-anchor-${node.id}-${i}`, 'value-anchor', centerX, valueTopY);
+
+            // Visual: Delete Button (Uniform Alignment)
+            // Force all buttons to be on the same horizontal level (Bus Level + offset)
+            const btnSize = 14;
+            const commonBusY = bottomOfParent + 12;
+            const deleteBtnY = commonBusY + 2; // Raised higher to provide breathing room for value badge
+            const deleteId = `branch-del-${node.id}-${i}`;
+            createVisualNode(ctx, deleteId, deleteId, valueAnchor.id, 'branch-delete',
+                centerX - (btnSize / 2), deleteBtnY, { branchIndex: i, branchId: branch.id, parentNodeId: node.id },
+                btnSize, btnSize);
 
             // Visual: Badge
             const uniqueId = `val-node-${node.id}-${i}`;

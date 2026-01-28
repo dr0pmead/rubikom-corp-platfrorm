@@ -33,13 +33,21 @@ interface VisualFlowStore extends FlowState {
     toggleGroupCollapse: (groupId: string) => void;
     addToGroup: (nodeId: string, groupId: string) => void;
     createGroupFromNodes: (nodeIds: string[]) => void;
+    addBranch: (nodeId: string) => void;
+    removeBranch: (nodeId: string, branchId: string) => void;
 
     // Updates
     updateNodeData: (nodeId: string, data: Partial<any>) => void;
 
-    // Registry Mode
-    editorMode: 'hr' | 'loyalty' | 'crm' | 'general';
-    setEditorMode: (mode: 'hr' | 'loyalty' | 'crm' | 'general') => void;
+    // Registry Mode (Business Domain)
+    domainMode: 'hr' | 'loyalty' | 'crm' | 'general';
+    setDomainMode: (mode: 'hr' | 'loyalty' | 'crm' | 'general') => void;
+
+    // Editor Architecture Config (Technical Mode)
+    archMode: EditorMode;
+    extensions: EditorExtensions;
+    configureEditor: (mode: EditorMode, extensions?: EditorExtensions) => void;
+
     // Semantic Action
     insertNode: (anchor: any, type: NodeType) => void;
     applyIntent: (intent: InteractionIntent) => void;
@@ -48,9 +56,18 @@ interface VisualFlowStore extends FlowState {
 export const useFlowStore = create<VisualFlowStore>((set, get) => ({
     nodes: initialNodes,
     rootId: 'root',
-    editorMode: 'hr', // Default to HR for now
 
-    setEditorMode: (mode) => set({ editorMode: mode }),
+    // Default Configuration
+    domainMode: 'hr',
+    archMode: 'workflow',
+    extensions: { palette: true, settings: true, execution: true },
+
+    setDomainMode: (mode) => set({ domainMode: mode }),
+
+    configureEditor: (mode, extensions) => set(state => ({
+        archMode: mode,
+        extensions: { ...state.extensions, ...extensions }
+    })),
 
     getNode: (id) => get().nodes[id],
 
@@ -360,6 +377,46 @@ export const useFlowStore = create<VisualFlowStore>((set, get) => ({
             const intent = { type: 'DELETE', nodeId: id, target: { parentNodeId: 'na', containerType: 'main', index: 0 } as any }; // Target dummy for delete
             const { nodes, rootId } = applyIntentDomain(state.nodes, state.rootId, intent);
             return { nodes, rootId };
+        });
+    },
+    addBranch: (nodeId) => {
+        set(state => {
+            const node = state.nodes[nodeId];
+            if (!node || !node.branches) return {};
+
+            const newBranchId = crypto.randomUUID();
+            const newBranch = {
+                id: newBranchId,
+                label: `Ветка ${node.branches.length + 1}`
+            };
+
+            const nextNode = {
+                ...node,
+                branches: [...node.branches, newBranch]
+            };
+
+            return {
+                nodes: { ...state.nodes, [nodeId]: nextNode }
+            };
+        });
+    },
+
+    removeBranch: (nodeId, branchId) => {
+        set(state => {
+            const node = state.nodes[nodeId];
+            if (!node || !node.branches) return {};
+
+            // Simply filter out the branch
+            const nextBranches = node.branches.filter(b => b.id !== branchId);
+
+            const nextNode = {
+                ...node,
+                branches: nextBranches
+            };
+
+            return {
+                nodes: { ...state.nodes, [nodeId]: nextNode }
+            };
         });
     }
 }));

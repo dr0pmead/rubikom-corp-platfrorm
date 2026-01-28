@@ -2,7 +2,7 @@ import { cookies } from 'next/headers';
 
 const API_Base = process.env.NEXT_PUBLIC_RPLUS_API_URL || 'http://localhost'; // Ensure this uses internal docker URL if SSR
 
-export async function refreshSession(refreshToken: string): Promise<boolean> {
+export async function refreshSession(refreshToken: string, deviceId?: string): Promise<boolean> {
     try {
         // Use internal Docker URL for server-side calls if possible, or public URL
         // Ideally strict separation: process.env.RPLUS_INTERNAL_API_URL
@@ -13,7 +13,10 @@ export async function refreshSession(refreshToken: string): Promise<boolean> {
             headers: {
                 'Content-Type': 'application/json',
             },
-            body: JSON.stringify({ refreshToken }),
+            body: JSON.stringify({
+                refreshToken,
+                deviceId: deviceId ?? "",
+            }),
             cache: 'no-store',
         });
 
@@ -21,6 +24,8 @@ export async function refreshSession(refreshToken: string): Promise<boolean> {
             const store = await cookies();
             store.delete('access_token');
             store.delete('refresh_token');
+            store.delete('accessToken');
+            store.delete('refreshToken');
             return false;
         }
 
@@ -30,6 +35,8 @@ export async function refreshSession(refreshToken: string): Promise<boolean> {
             const store = await cookies();
             store.delete('access_token');
             store.delete('refresh_token');
+            store.delete('accessToken');
+            store.delete('refreshToken');
             return false;
         }
 
@@ -43,6 +50,13 @@ export async function refreshSession(refreshToken: string): Promise<boolean> {
             maxAge: 60 * 15, // 15 minutes
             path: '/',
         });
+        store.set('accessToken', data.accessToken, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === 'production',
+            sameSite: 'lax',
+            maxAge: 60 * 15,
+            path: '/',
+        });
 
         // refresh_token: Long-lived (e.g., 30 days)
         // Note: Backend might rotate refresh token, so update it.
@@ -53,6 +67,13 @@ export async function refreshSession(refreshToken: string): Promise<boolean> {
             maxAge: 60 * 60 * 24 * 30, // 30 days
             path: '/',
         });
+        store.set('refreshToken', data.refreshToken, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === 'production',
+            sameSite: 'lax',
+            maxAge: 60 * 60 * 24 * 30,
+            path: '/',
+        });
 
         return true;
     } catch (error) {
@@ -60,6 +81,8 @@ export async function refreshSession(refreshToken: string): Promise<boolean> {
         const store = await cookies();
         store.delete('access_token');
         store.delete('refresh_token');
+        store.delete('accessToken');
+        store.delete('refreshToken');
         return false;
     }
 }

@@ -17,6 +17,18 @@ interface CustomFieldInputProps {
   onDownload: () => void;
 }
 
+const PLACEHOLDER_BY_KEY: Record<string, string> = {
+  iin: "12 цифр",
+  birthDate: "YYYY-MM-DD",
+  hireDate: "YYYY-MM-DD",
+  organization: "Организация",
+  division: "Подразделение",
+  department: "Отдел",
+  position: "Должность",
+  workEmail: "work@company.com",
+  workPhone: "+7 (___) ___-__-__",
+};
+
 export function CustomFieldInput({
   userId,
   field,
@@ -27,7 +39,7 @@ export function CustomFieldInput({
   onUpload,
   onDownload,
 }: CustomFieldInputProps) {
-  const placeholder = field.placeholder ?? undefined;
+  const placeholder = field.placeholder || PLACEHOLDER_BY_KEY[field.key];
   const maxLength = field.maxLength ?? undefined;
   const minLength = field.minLength ?? undefined;
 

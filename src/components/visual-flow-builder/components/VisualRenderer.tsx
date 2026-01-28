@@ -41,43 +41,43 @@ const RouteLayer = memo(({ paths, buses }: { paths: RenderPathState[], buses: La
                 </marker>
             </defs>
 
-            {/* 1. BUSES (Remain separate entities) */}
-            {buses.map(bus => (
-                <motion.line
-                    key={bus.id}
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    transition={{ duration: 0.2 }}
-                    x1={bus.xStart} y1={bus.y} x2={bus.xEnd} y2={bus.y}
-                    stroke="#9ca3af"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    className="dark:stroke-zinc-600"
-                />
-            ))}
+            {/* 1. BUSES (REMOVED - Superseded by Continuous Flow Paths) */}
+            {/* 
+               Legacy buses were straight lines. New Flow Paths cover the geometry 
+               with strict continuity and rounded corners. 
+               Rendering buses causes "webbing" artifacts under the curves.
+            */}
 
             {/* 2. FLOW PATHS (Continuous Lines) */}
-            {paths.map(path => (
-                <motion.path
-                    key={path.id}
-                    // CONTINUOUS DEFORMATION
-                    // The path ID is stable (based on chain start). 
-                    // When nodes are added, points change, 'd' animates.
-                    initial={{ opacity: 0, d: path.d }}
-                    animate={{ opacity: 1, d: path.d }}
-                    transition={{
-                        d: { type: "spring", stiffness: 300, damping: 30 }, // Morph shape
-                        opacity: { duration: 0.2 } // Fade in new chains
-                    }}
-                    d={path.d}
-                    fill="none"
-                    stroke="#9ca3af"
-                    strokeWidth="2"
-                    className="dark:stroke-zinc-600"
-                    strokeLinejoin="round"
-                    strokeLinecap="round"
-                />
-            ))}
+            <AnimatePresence>
+                {paths.map(path => (
+                    <motion.path
+                        key={path.id}
+                        // CONTINUOUS DEFORMATION
+                        initial={{ opacity: 0, d: path.d, pathLength: 0 }}
+                        animate={{
+                            opacity: path.opacity,
+                            d: path.d,
+                            pathLength: path.pathLength !== undefined ? path.pathLength : 1
+                        }}
+                        // EXIT ANIMATION
+                        exit={{ opacity: 0, transition: { duration: 0.2 } }}
+
+                        transition={{
+                            d: { type: "spring", stiffness: 300, damping: 30 }, // Morph shape
+                            opacity: { duration: 0.2 }, // Fade in new chains
+                            pathLength: { duration: 0.4, ease: "easeOut" } // Grow new
+                        }}
+                        d={path.d}
+                        fill="none"
+                        stroke="#9ca3af"
+                        strokeWidth="2"
+                        className="dark:stroke-zinc-600"
+                        strokeLinejoin="round"
+                        strokeLinecap="round"
+                    />
+                ))}
+            </AnimatePresence>
         </svg>
     );
 });
@@ -96,6 +96,36 @@ const VisualNodeComponent = memo((props: {
         type: nodeState.type as any,
         data: nodeState.data || {}
     };
+
+    // Special Case: Branch Delete Button
+    if (nodeState.type === 'branch-delete') {
+        return (
+            <motion.div
+                className="absolute flex items-center justify-center pointer-events-auto bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-full shadow-sm z-30 cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-700 hover:border-zinc-300 dark:hover:border-zinc-600 transition-colors group"
+                style={{
+                    left: nodeState.next.x,
+                    top: nodeState.next.y,
+                    width: nodeState.width,
+                    height: nodeState.height,
+                }}
+                initial={{ opacity: 0, scale: 0 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0 }}
+                onClick={(e) => {
+                    e.stopPropagation();
+                    const { parentNodeId, branchId } = nodeState.data;
+                    if (parentNodeId && branchId) {
+                        useFlowStore.getState().removeBranch(parentNodeId, branchId);
+                    }
+                }}
+            >
+                {/* Minus Icon */}
+                <svg width="8" height="2" viewBox="0 0 8 2" fill="currentColor" className="text-zinc-400 group-hover:text-zinc-600 dark:group-hover:text-zinc-300">
+                    <rect width="8" height="2" rx="1" />
+                </svg>
+            </motion.div>
+        );
+    }
 
     // Special Case: Condition Values (Internal Logic) OR No Animation flag
     if (nodeState.type === 'condition-value' || !nodeState.animate) {
@@ -117,6 +147,12 @@ const VisualNodeComponent = memo((props: {
                 // Fade only
                 initial={{ opacity: 0, scale: 0.8 }}
                 animate={{ opacity: 1, scale: 1 }}
+                // EXIT ANIMATION (Match others)
+                exit={{
+                    opacity: 0,
+                    scale: 0.8,
+                    transition: { duration: 0.2 }
+                }}
                 transition={{ duration: 0.2 }}
             >
                 {nodeState.data?.label || 'Value'}
@@ -167,6 +203,13 @@ const VisualNodeComponent = memo((props: {
                 y: nodeState.next.y,
                 opacity: 1,
                 scale: 1
+            }}
+
+            // EXIT ANIMATION (Symmetric Physics)
+            exit={{
+                opacity: 0,
+                scale: 0.8,
+                transition: { type: "spring", stiffness: 500, damping: 30 }
             }}
 
             style={{

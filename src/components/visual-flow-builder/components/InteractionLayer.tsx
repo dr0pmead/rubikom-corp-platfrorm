@@ -8,12 +8,14 @@ interface InteractionLayerProps {
     anchors: LayoutAnchor[];
     interactionState: InteractionState;
     previewState: PreviewState;
+    onSlotClick?: (e: React.MouseEvent, slot: LayoutAnchor) => void;
 }
 
 export const InteractionLayer: React.FC<InteractionLayerProps> = ({
     anchors,
     interactionState,
-    previewState
+    previewState,
+    onSlotClick
 }) => {
     // User Request: Slots should be initially visible (always)
     // const isDragging = interactionState.mode === 'DRAGGING_NODE' || interactionState.mode === 'DRAGGING_PALETTE';
@@ -37,14 +39,23 @@ export const InteractionLayer: React.FC<InteractionLayerProps> = ({
                                 backgroundColor: isActive ? '#3b82f6' : '#E4E4E7', // Blue if active, Zinc-200 if idle (Visible Dot)
                                 border: '2px solid #fff' // White border for clean look on lines
                             }}
+                            whileHover={{
+                                scale: 1.3,
+                                backgroundColor: '#3b82f6',
+                                transition: { duration: 0.1 }
+                            }}
                             exit={{ scale: 0, opacity: 0 }}
-                            className="absolute rounded-full -translate-x-1/2 -translate-y-1/2 flex items-center justify-center transition-colors duration-200 shadow-sm"
+                            className="absolute rounded-full -translate-x-1/2 -translate-y-1/2 flex items-center justify-center transition-colors duration-200 shadow-sm cursor-pointer pointer-events-auto"
                             style={{
                                 left: slot.x,
                                 top: slot.y,
                                 width: 10, // Slightly smaller base size
                                 height: 10,
                                 zIndex: 10
+                            }}
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                onSlotClick?.(e, slot);
                             }}
                         >
                             {/* Optional: Larger hit area (invisible) if needed, but hit-testing is logic-based now. 

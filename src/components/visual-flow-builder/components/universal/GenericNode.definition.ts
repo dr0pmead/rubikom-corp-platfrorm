@@ -1,28 +1,11 @@
-export interface NodeDefinition {
-    type: string;
-    // Visuals
-    icon: any; // Icon component
-    color: string; // Text/Icon color (e.g. #10B981)
-    bgColor: string; // Icon background (e.g. rgba(16, 185, 129, 0.1))
-
-    // Logic / Interaction Flags
-    canDrag?: boolean; // Defaults to true
-    hasSettings?: boolean; // Defaults to true
-
-    // Content Overrides (functions for dynamic data)
-    getTitle?: (data: any) => string;
-    getDescription?: (data: any) => string;
-
-    // Custom Settings
-    settingsComponent?: React.ComponentType<any>;
-}
-
-// Registry
+import { registry, NodeDefinition } from '../../registry';
 import { Gear, Play, CirclePlus, Diamond, ArrowRotateRight, LayoutList } from '@gravity-ui/icons';
 
-export const DEFAULT_DEFINITIONS: Record<string, NodeDefinition> = {
-    'start': {
+// Register Defaults
+const DEFAULTS: NodeDefinition[] = [
+    {
         type: 'start',
+        group: 'logic',
         icon: Play,
         color: '#10B981',
         bgColor: 'rgba(16, 185, 129, 0.1)',
@@ -30,46 +13,69 @@ export const DEFAULT_DEFINITIONS: Record<string, NodeDefinition> = {
         hasSettings: false,
         getTitle: () => 'Start'
     },
-    'end': {
+    {
         type: 'end',
+        group: 'logic',
         icon: Gear,
         color: '#F43F5E',
         bgColor: 'rgba(244, 63, 94, 0.1)',
         canDrag: false,
-        hasSettings: false,
+        hasSettings: true, // Typically End doesn't have settings, user logic might vary
         getTitle: () => 'End'
     },
-    'action': {
+    {
         type: 'action',
+        group: 'action',
+        title: 'Action',
         icon: CirclePlus,
         color: 'var(--flow-node-text-secondary)',
         bgColor: 'var(--surface-muted)',
     },
-    'condition': {
+    {
         type: 'condition',
+        group: 'logic',
+        title: 'Condition',
         icon: Diamond,
         color: '#3B82F6',
         bgColor: 'rgba(59, 130, 246, 0.1)',
+        hasSettings: false,
+        canAddBranch: true,
     },
-    'loop': {
+    {
         type: 'loop',
+        group: 'logic',
+        title: 'Loop',
         icon: ArrowRotateRight,
         color: 'var(--flow-node-text-secondary)',
         bgColor: 'var(--surface-muted)',
     },
-    'group': {
+    {
         type: 'group',
+        group: 'utility',
+        title: 'Group',
         icon: LayoutList,
         color: 'var(--flow-node-text-secondary)',
         bgColor: 'var(--surface-muted)',
     }
+];
+
+// Initialize Registry
+DEFAULTS.forEach(def => registry.register(def));
+
+// Export for consumption
+export type { NodeDefinition };
+
+export const resolveDefinition = (node: { type: string; data?: any }): NodeDefinition => {
+    // 1. Check Registry
+    const def = registry.get(node.type);
+    if (def) return def;
+
+    // 2. Fallback
+    return registry.get('action')!;
 };
 
-export const resolveDefinition = (node: { type: string; data?: any }, definition?: any, definitions?: Record<string, NodeDefinition>) => {
-    // 1. Check custom overrides
-    if (definition) return definition;
-    // 2. Check provided dictionary
-    if (definitions && definitions[node.type]) return definitions[node.type];
-    // 3. Fallback to default
-    return DEFAULT_DEFINITIONS[node.type] || DEFAULT_DEFINITIONS['action'];
-};
+// Re-export constants for legacy support if needed (though we prefer registry.get)
+export const DEFAULT_DEFINITIONS = DEFAULTS.reduce((acc, def) => {
+    acc[def.type] = def;
+    return acc;
+}, {} as Record<string, NodeDefinition>);

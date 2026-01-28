@@ -139,7 +139,7 @@ export const NodeSettingsDrawer = ({
 
                     {/* Content Logic */}
                     <div className="flex-1 overflow-y-auto overflow-x-hidden scrollbar-hide p-0 bg-[#18181B] relative">
-                        {node && definition?.settingsComponent ? (
+                        {node && (definition?.settings?.component || definition?.settings?.schema) ? (
                             <NodeSettingsForm
                                 node={node}
                                 definition={definition}
@@ -161,7 +161,7 @@ export const NodeSettingsDrawer = ({
                     </div>
 
                     {/* Invisible Footer - Only if checks pass */}
-                    {node && definition?.settingsComponent && (
+                    {node && (definition?.settings?.component || definition?.settings?.schema) && (
                         <div className="p-5 pt-3 shrink-0 flex items-center gap-3 bg-[#18181B]">
                             <Button
                                 view="flat"

@@ -102,8 +102,8 @@ export const DEFAULT_CONFIG: LayoutConfig = {
     GAP_VERTICAL: 60,
     GAP_HORIZONTAL: 40,
 
-    BUS_OFFSET_Y: 40,
-    VALUE_OFFSET_Y: 30,
+    BUS_OFFSET_Y: 24, // High Compactness: Reduced from 32
+    VALUE_OFFSET_Y: 16, // Hyper-Compact: Reduced from 20
     MERGE_BUS_OFFSET_Y: 30,
     LOOP_RIGHT_SPACING: 40
 };

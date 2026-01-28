@@ -8,15 +8,25 @@ export interface MeResponse {
 }
 
 export async function fetchMe(signal?: AbortSignal): Promise<MeResponse> {
-  const readMeOnce = async (): Promise<Partial<MeResponse> & { authenticated?: boolean }> =>
-    await apiJson<Partial<MeResponse> & { authenticated?: boolean }>(
+  const readMeOnce = async (): Promise<Partial<MeResponse> & { authenticated?: boolean }> => {
+    const res = await apiFetch(
       "/api/users/me",
       {
         method: "GET",
         signal,
       },
-      false,
+      true,
     );
+
+    if (!res.ok) {
+      if (res.status === 401 || res.status === 403) {
+        return { authenticated: false };
+      }
+      return {};
+    }
+
+    return (await res.json().catch(() => ({}))) as Partial<MeResponse> & { authenticated?: boolean };
+  };
 
   const normalize = (data: Partial<MeResponse>): MeResponse => ({
     id: data.id ?? "",
@@ -31,6 +41,7 @@ export async function fetchMe(signal?: AbortSignal): Promise<MeResponse> {
   const first = await readMeOnce();
   if (first.id && first.authenticated !== false) return normalize(first);
 
+  // If we didn't get a valid session, try a silent refresh once and re-fetch.
   const refreshed = await apiFetch(
     "/api/auth/refresh",
     {

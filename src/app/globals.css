@@ -373,29 +373,29 @@
 /* --- VISUAL FLOW BUILDER CUSTOM THEME --- */
 @layer components {
   :root {
-    --flow-node-bg: #FFFFFF;
-    --flow-node-border: #E4E4E7;
+    --flow-node-bg: var(--color-surface);
+    --flow-node-border: var(--border);
     /* zinc-200 */
-    --flow-node-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
-    --flow-node-text-primary: #18181B;
+    --flow-node-shadow: var(--shadow-md);
+    --flow-node-text-primary: var(--color-foreground);
     /* zinc-900 */
-    --flow-node-text-secondary: #71717A;
+    --flow-node-text-secondary: var(--color-muted-foreground);
     /* zinc-500 */
   }
 
   .dark {
-    --flow-node-bg: #1E1F23;
-    --flow-node-border: rgba(255, 255, 255, 0.08);
-    --flow-node-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.5), 0 2px 4px -2px rgb(0 0 0 / 0.3);
-    --flow-node-text-primary: #F4F4F5;
+    --flow-node-bg: var(--color-surface);
+    --flow-node-border: var(--border);
+    --flow-node-shadow: var(--shadow-md);
+    --flow-node-text-primary: var(--color-foreground);
     /* zinc-100 */
-    --flow-node-text-secondary: #A1A1AA;
+    --flow-node-text-secondary: var(--color-muted-foreground);
     /* zinc-400 */
   }
 
   .flow-node-card {
     background-color: var(--flow-node-bg) !important;
-    border: 1px solid var(--flow-node-border) !important;
+    border: none !important;
     box-shadow: var(--flow-node-shadow) !important;
   }
 }

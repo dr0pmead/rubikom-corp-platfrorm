@@ -1,7 +1,8 @@
 import React from 'react';
 import { Icon, Button } from '@gravity-ui/uikit';
 import { cn } from '@/lib/utils';
-import { Gear, CirclePlus, TrashBin } from '@gravity-ui/icons';
+import { Gear, CirclePlus, TrashBin, Xmark } from '@gravity-ui/icons';
+import { useFlowStore } from '../store';
 import type { FlowNode } from '../types';
 import { DEFAULT_DEFINITIONS, NodeDefinition } from './universal/GenericNode.definition';
 
@@ -32,12 +33,28 @@ export const NodeCard = ({ node, canDrag = true, isOverlay = false, isPlaceholde
     const finalBg = def.bgColor;
 
     // 3. Resolve Flags
+    // 3. Resolve Flags based on Architecture Mode
+    const archMode = useFlowStore(s => s.archMode);
+
+    // Constraints
+    const isReadOnly = archMode === 'readonly' || archMode === 'visualization';
+    const isStructure = archMode === 'structure'; // Structure might allow drag but has different rules
+
     // CRITICAL: Start/End nodes are never draggable (locked anchors)
     const isStartEnd = node.type === 'start' || node.type === 'end';
-    const showDragHandle = canDrag && !isOverlay && !isStartEnd && (def.canDrag !== false);
-    const showSettings = canDrag && !isOverlay && (def.hasSettings !== false);
-    // Delete: Same condition as Settings, but explicit exclude start/end (redundant via definition but safe)
+
+    // Drag: Allowed if passed by prop AND not ReadOnly AND not Start/End AND def allows it
+    const showDragHandle = !isReadOnly && canDrag && !isOverlay && !isStartEnd && (def.canDrag !== false);
+
+    // Settings: Allowed if not ReadOnly AND not Overlay AND def has settings
+    // In 'structure' mode, settings might be limited or different, but generally allowed
+    const showSettings = !isReadOnly && canDrag && !isOverlay && (def.hasSettings !== false);
+
+    // Delete: Same as settings
     const showDelete = showSettings && !isStartEnd;
+
+    // Inline Edit: Disable in ReadOnly
+    const canInlineEdit = !isReadOnly && showSettings;
 
     // 4. Inline Editing State
     const [isEditing, setIsEditing] = React.useState(false);
@@ -154,7 +171,9 @@ export const NodeCard = ({ node, canDrag = true, isOverlay = false, isPlaceholde
                         <span
                             className="text-[13px] font-semibold leading-tight truncate cursor-text"
                             style={{ color: 'var(--flow-node-text-primary)' }}
-                            onDoubleClick={handleRenameStart}
+                            onDoubleClick={(e) => {
+                                if (canInlineEdit) handleRenameStart(e);
+                            }}
                         >
                             {title}
                         </span>
@@ -170,33 +189,36 @@ export const NodeCard = ({ node, canDrag = true, isOverlay = false, isPlaceholde
                     )}
                 </div>
 
-                {/* 4. Actions: Delete & Settings */}
-                {showSettings && (
+                {/* 4. Actions: Settings or Custom Actions */}
+                {/* Custom Action: Add Branch */}
+                {def.canAddBranch && (
                     <div className="flex items-center gap-1">
-                        {/* Delete Button (Trash) */}
-                        {showDelete && (
-                            <Button
-                                view="flat"
-                                size="xs"
-                                className="!w-6 !h-6 !p-0 opacity-0 group-hover:opacity-100 transition-opacity text-red-500 hover:text-red-600"
-                                onClick={(e) => {
-                                    e.stopPropagation();
-                                    onDelete?.(node.id);
-                                }}
-                            >
-                                <Icon data={TrashBin} size={14} />
-                            </Button>
-                        )}
-
-                        {/* Settings Button */}
                         <Button
                             view="flat"
                             size="xs"
-                            className="!w-6 !h-6 !p-0 opacity-0 group-hover:opacity-100 transition-opacity"
+                            className="!w-6 !h-6 !p-0 transition-opacity flex items-center justify-center opacity-0 group-hover:opacity-100"
                             style={{ color: 'var(--flow-node-text-secondary)' }}
                             onClick={(e) => {
                                 e.stopPropagation();
-                                onOpenSettings?.(node.id); // This triggers the external "Open Settings" flow
+                                useFlowStore.getState().addBranch(node.id);
+                            }}
+                        >
+                            <Icon data={CirclePlus} size={14} />
+                        </Button>
+                    </div>
+                )}
+
+                {/* Standard Settings */}
+                {showSettings && (
+                    <div className="flex items-center gap-1">
+                        <Button
+                            view="flat"
+                            size="xs"
+                            className="!w-6 !h-6 !p-0 transition-opacity flex items-center justify-center"
+                            style={{ color: 'var(--flow-node-text-secondary)' }}
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                onOpenSettings?.(node.id);
                             }}
                         >
                             <Icon data={Gear} size={14} />
@@ -204,6 +226,24 @@ export const NodeCard = ({ node, canDrag = true, isOverlay = false, isPlaceholde
                     </div>
                 )}
             </div>
+
+            {/* 5. Floating Delete Action (Cross in Corner - Hover Only) */}
+            {showDelete && (
+                <div className="absolute -top-2 -right-2 opacity-0 group-hover:opacity-100 transition-opacity z-10 scale-90 hover:scale-100">
+                    <Button
+                        view="normal" // Solid background
+                        size="xs"
+                        className="!w-5 !h-5 !p-0 rounded-full flex items-center justify-center !bg-red-500 hover:!bg-red-600 !text-white !border-2 !border-white dark:!border-zinc-900 shadow-sm"
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            onDelete?.(node.id);
+                        }}
+                    >
+                        <Icon data={Xmark} size={10} />
+                    </Button>
+                </div>
+            )}
         </div>
+
     );
 };

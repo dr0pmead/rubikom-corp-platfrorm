@@ -1,7 +1,17 @@
-
 import { IconData } from '@gravity-ui/uikit';
 
-export type NodeType = 'start' | 'end' | 'action' | 'condition' | 'loop' | 'group' | 'switch' | 'delay' | 'notification' | 'task' | 'http' | 'set-variable';
+// --- UNIVERSAL NODE & GRAPH TYPES ---
+export type NodeType = string; // Universal string key (e.g., 'crm:deal', 'logic:if')
+
+export type EditorMode = 'workflow' | 'automation' | 'visualization' | 'structure' | 'readonly';
+
+export interface EditorExtensions {
+    palette?: boolean;   // Enable Sidebar
+    settings?: boolean;  // Enable Settings Drawer
+    execution?: boolean; // Enable 'Run' features
+    hierarchy?: boolean; // Enforce Tree structure
+    drillDown?: boolean; // Enable Sub-graphs
+}
 
 export interface FlowBranch {
     id: string; // matches output id (e.g. 'true', 'false', 'case-1')

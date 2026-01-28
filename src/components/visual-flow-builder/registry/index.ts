@@ -1,74 +1,108 @@
-import { COMMON_NODES } from './common';
-import { HR_NODES } from './hr';
-import { LOYALTY_NODES } from './loyalty';
-import { RegistryGroup } from './types';
+import React from 'react';
 
-const CONTEXT_NODES: Record<string, typeof HR_NODES> = {
-    'hr': HR_NODES,
-    'loyalty': LOYALTY_NODES,
-    'crm': {} // Stub
-};
+// --- VISUALS ---
+export interface IconData {
+    component: React.ComponentType<any>;
+    color?: string;
+    bgColor?: string;
+}
 
-export const getAvailableNodes = (mode: string) => {
-    // Return flat list of keys or items? 
-    // The requirement implies getting a merged list.
-    // However, the UI needs groups.
-    return {
-        ...COMMON_NODES,
-        ...(CONTEXT_NODES[mode] || {})
+// --- SETTINGS SCHEMA ---
+export type FieldType = 'string' | 'number' | 'boolean' | 'select' | 'color';
+
+export interface SchemaField {
+    key: string;
+    type: FieldType;
+    label: string;
+    required?: boolean;
+    default?: any;
+    options?: { label: string; value: string | number }[] | string[]; // For 'select'
+    placeholder?: string;
+    description?: string;
+}
+
+export interface SettingsSchema {
+    fields: SchemaField[];
+}
+
+// --- NODE DEFINITION ---
+export interface NodeDefinition {
+    type: string;
+
+    // Display Attributes
+    title?: string;      // Default title if not dynamic
+    description?: string; // Default description
+    group?: string;      // "logic", "action", "crm", etc.
+
+    // Metadata (Display)
+    icon: any; // Gravity Icon or React Component
+    color: string;
+    bgColor: string;
+
+    // UI Behavior
+    canDrag?: boolean;
+    canDrag?: boolean;
+    hasSettings?: boolean;
+    canAddBranch?: boolean;
+
+    // Content Overrides (Dynamic Text)
+    getTitle?: (data: any) => string;
+    getDescription?: (data: any) => string;
+
+    // Settings System
+    settings?: {
+        schema?: SettingsSchema;              // Declarative (Preferred)
+        component?: React.ComponentType<any>; // Custom (Advanced)
     };
-};
 
-export const getRegistryGroups = (mode: string): RegistryGroup[] => {
-    const commonValues = Object.entries(COMMON_NODES).map(([key, val]) => ({ key, ...val }));
-    const contextValues = Object.entries(CONTEXT_NODES[mode] || {}).map(([key, val]) => ({ key, ...val }));
+    // Server/Executor Logic (Opaque to Frontend)
+    executor?: {
+        kind: 'action' | 'condition' | 'loop' | 'trigger';
+        handler?: string;
+    };
+}
 
-    // Grouping Logic
-    const controlNodes = commonValues.filter(i => i.group === 'control');
-    const commNodes = commonValues.filter(i => i.group === 'communication');
-    const dataNodes = commonValues.filter(i => i.group === 'data');
+// --- REGISTRY ---
+class NodeRegistry {
+    private definitions: Record<string, NodeDefinition> = {};
 
-    // Construct groups
-    const groups: RegistryGroup[] = [
+    register(definition: NodeDefinition) {
+        this.definitions[definition.type] = definition;
+    }
+
+    get(type: string): NodeDefinition | undefined {
+        return this.definitions[type];
+    }
+
+    getAll(): NodeDefinition[] {
+        return Object.values(this.definitions);
+    }
+}
+
+// --- HELPER: GROUPING FOR SIDEBAR ---
+export const getRegistryGroups = (mode: string = 'standard') => {
+    const all = registry.getAll();
+
+    // Simple categorization strategy
+    const groups = [
         {
-            id: 'control',
-            title: 'Управление потоком',
-            items: controlNodes.map(n => n.key)
+            id: 'logic',
+            title: 'Logic & Flow',
+            // Return TYPES (strings), not objects, because Sidebar maps them to getNodeDefinition
+            items: all.filter(n => ['start', 'end', 'condition', 'loop'].includes(n.type)).map(n => n.type)
         },
         {
-            id: 'communication',
-            title: 'Коммуникация',
-            items: commNodes.map(n => n.key)
-        },
-        {
-            id: 'data',
-            title: 'Данные и Интеграции',
-            items: dataNodes.map(n => n.key)
+            id: 'actions',
+            title: 'Actions',
+            items: all.filter(n => n.type === 'action' || (!['start', 'end', 'condition', 'loop', 'group'].includes(n.type) && n.type !== 'trigger')).map(n => n.type)
         }
     ];
 
-    // Add Context Group if exists
-    if (contextValues.length > 0) {
-        let title = 'Доменные действия';
-        if (mode === 'hr') title = 'HR / Вакансии';
-        if (mode === 'loyalty') title = 'Loyalty / Бонусы';
-
-        groups.unshift({ // Add to top or specific place? User said: "Основные (General)" and "HR (Contextual)"
-            // Actually user said: "Use Registry Pattern... UI: 'Основные', 'HR'"
-            // Let's put context first or after general? Usually context is priority.
-            // But user said: "Основные (General): Always visible. "HR / Вакансии": Title changes."
-            // I'll put Context as separate group, maybe at top or bottom. 
-            // Let's put it at the TOP for quick access.
-            id: 'context',
-            title: title,
-            items: contextValues.map(n => n.key)
-        });
-    }
-
-    return groups;
+    return groups.filter(g => g.items.length > 0);
 };
 
-export const getNodeDefinition = (key: string, mode: string) => {
-    const all = getAvailableNodes(mode);
-    return all[key];
+export const getNodeDefinition = (type: string, mode?: string) => {
+    return registry.get(type);
 };
+
+export const registry = new NodeRegistry();

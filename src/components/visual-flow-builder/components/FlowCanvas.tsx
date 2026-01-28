@@ -1,7 +1,7 @@
 ﻿'use client';
 
 import React, { useRef, useState, useEffect } from 'react';
-import { motion, useMotionValue, useVelocity, useDragControls, animate } from 'framer-motion';
+import { motion, useMotionValue, useVelocity, useDragControls, animate, useTransform } from 'framer-motion';
 import { VisualRenderer } from './VisualRenderer';
 import { InteractionLayer } from './InteractionLayer';
 import { useInteractionEngine } from '../hooks/useInteractionEngine';
@@ -10,6 +10,7 @@ import { useFlowStore } from '../store';
 import { RenderStateManager } from '../engine/RenderStateManager';
 
 import { NodeSettingsDrawer } from './settings/NodeSettingsDrawer';
+import { ContextNodeMenu } from './ContextNodeMenu';
 
 // Helper for clamping
 const clamp = (val: number, min: number, max: number) => Math.min(Math.max(val, min), max);
@@ -21,17 +22,47 @@ export const FlowCanvas = ({ engine }: { engine: any }) => {
     const [constraints, setConstraints] = useState({ left: -2000, right: 2000, top: -2000, bottom: 2000 });
     const [settingsNodeId, setSettingsNodeId] = useState<string | null>(null);
 
-    // 1. STATE: Zoom is now a MotionValue for smooth animation
-    const zoom = useMotionValue(1);
-    const [zoomState, setZoomState] = useState(1);
-
-    // 1. MAGIC FIX: Drag Controls
+    // 1. MOTION VALUES & CONTROLS (Must be declared before useTransform)
     const dragControls = useDragControls();
-
     const x = useMotionValue(0);
     const y = useMotionValue(0);
+    const zoom = useMotionValue(1); // 1. STATE: Zoom is now a MotionValue for smooth animation
     const velocityX = useVelocity(x);
     const velocityY = useVelocity(y);
+
+    // 2. STATE
+    const [contextMenu, setContextMenu] = useState<{ slot: any } | null>(null);
+    const [zoomState, setZoomState] = useState(1);
+
+    const handleSlotClick = (e: React.MouseEvent, slot: any) => {
+        // e.stopPropagation(); // Handled in InteractionLayer?
+        setContextMenu({ slot });
+    };
+
+    const isDraggingRef = useRef(false);
+
+    // Close on any interaction (Click, Pan, Zoom)
+    // Close only on external clicks (Canvas Area) - Allow Pan/Zoom to keep menu open
+    useEffect(() => {
+        if (!contextMenu) return;
+
+        const closeMenu = () => {
+            // If we just finished dragging, ignore the click
+            if (isDraggingRef.current) return;
+            setContextMenu(null);
+        };
+
+        window.addEventListener('click', closeMenu);
+
+        return () => {
+            window.removeEventListener('click', closeMenu);
+        };
+    }, [contextMenu]);
+
+
+
+
+
 
     const updateConstraints = () => {
         // PERF FIX: Do not update constraints while dragging/interacting
@@ -84,9 +115,10 @@ export const FlowCanvas = ({ engine }: { engine: any }) => {
             e.preventDefault();
 
             // INCREASED SENSITIVITY (x2)
+            // INCREASED SENSITIVITY (x2)
             const ZOOM_SENSITIVITY = 0.002;
-            const MIN_ZOOM = 0.4;  // Restricted 'Far' limit (was 0.2)
-            const MAX_ZOOM = 2.5;  // Restricted 'Close' limit (was 3.0)
+            const MIN_ZOOM = 0.5;  // Limited "Zoom Out"
+            const MAX_ZOOM = 1.1;  // Tighter "Zoom In" limit (was 2.0)
 
             const currentZoom = zoom.get();
             const delta = -e.deltaY * ZOOM_SENSITIVITY;
@@ -259,6 +291,8 @@ export const FlowCanvas = ({ engine }: { engine: any }) => {
                 dragConstraints={constraints}
                 dragElastic={0.2}
                 dragMomentum={true}
+                onDragStart={() => { isDraggingRef.current = true; }}
+                onDragEnd={() => { setTimeout(() => { isDraggingRef.current = false; }, 50); }}
 
                 // Link MotionValues directly
                 // CRITICAL: origin-0 forces scale to pivot around top-left (0,0) of the content layer.
@@ -313,7 +347,21 @@ export const FlowCanvas = ({ engine }: { engine: any }) => {
                     anchors={engine.finalLayout.anchors}
                     interactionState={engine.interactionState}
                     previewState={engine.previewState}
+                    onSlotClick={handleSlotClick}
                 />
+
+                {/* CONTEXT MENU (INSIDE ZOOMED CONTAINER) */}
+                {contextMenu && (
+                    <ContextNodeMenu
+                        x={contextMenu.slot.x + 12}
+                        y={contextMenu.slot.y - 12}
+                        onSelect={(type) => {
+                            useFlowStore.getState().insertNode(contextMenu.slot.id, type as any);
+                            setContextMenu(null);
+                        }}
+                        onClose={() => setContextMenu(null)}
+                    />
+                )}
             </motion.div>
 
             {/* SETTINGS DRAWER */}
@@ -324,6 +372,7 @@ export const FlowCanvas = ({ engine }: { engine: any }) => {
                 onClose={() => setSettingsNodeId(null)}
                 onSave={(id, patch) => useFlowStore.getState().updateNode(id, patch)}
             />
+
         </div>
     );
 };

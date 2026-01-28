@@ -15,16 +15,29 @@ import { FlowNode } from './types';
 import { useInteractionEngine } from './hooks/useInteractionEngine';
 import { calculateLayout } from './engine/LayoutEngine';
 
-export const VisualFlowBuilder = () => {
-    const { nodes, rootId, updateNodeData } = useFlowStore();
+import { EditorMode, EditorExtensions } from './types';
 
-    // 1. Calculate Layout (Root Level)
+// --- PROPS ---
+export interface NodeEditorProps {
+    mode: EditorMode;
+    extensions?: EditorExtensions;
+    // initialGraph?: GraphModel; (TODO in future)
+}
+
+export const NodeEditor = ({ mode = 'workflow', extensions }: NodeEditorProps) => {
+    const { nodes, rootId, updateNodeData, configureEditor, extensions: activeExtensions } = useFlowStore();
+
+    // 1. Initialize Configuration on Mount/Change
+    React.useEffect(() => {
+        configureEditor(mode, extensions);
+    }, [mode, extensions]);
+
+    // 2. Calculate Layout (Root Level)
     const currentLayout = React.useMemo(() => {
         return calculateLayout(rootId, nodes);
     }, [nodes, rootId]);
 
-    // 2. Initialize Engine (Shared State)
-    // We don't need contentRef here because we pass raw coords from Canvas/Sidebar events
+    // 3. Initialize Engine (Shared State)
     const engine = useInteractionEngine(currentLayout);
 
     const [selectedNode, setSelectedNode] = useState<FlowNode | null>(null);
@@ -37,22 +50,28 @@ export const VisualFlowBuilder = () => {
                 <FlowCanvas engine={engine} />
             </div>
 
-            {/* 2. Sidebar (Palette) */}
-            <div className="absolute right-6 top-6 z-20 flex flex-col pointer-events-none h-auto pb-6">
-                <CollapsibleSidebar onDragStart={engine.startDragPalette} />
-            </div>
+            {/* 2. Sidebar (Palette) - Extension Controlled */}
+            {activeExtensions.palette && (
+                <div className="absolute right-6 top-6 z-20 flex flex-col pointer-events-none h-auto pb-6">
+                    <CollapsibleSidebar onDragStart={engine.startDragPalette} />
+                </div>
+            )}
 
-            {/* 3. Settings Drawer */}
-            <SettingsDrawer
-                isOpen={!!selectedNode}
-                node={selectedNode}
-                onClose={() => setSelectedNode(null)}
-                onUpdate={updateNodeData}
-            />
+            {/* 3. Settings Drawer - Extension Controlled */}
+            {activeExtensions.settings && (
+                <SettingsDrawer
+                    isOpen={!!selectedNode}
+                    node={selectedNode}
+                    onClose={() => setSelectedNode(null)}
+                    onUpdate={updateNodeData}
+                />
+            )}
 
             {/* 4. Global Drag Layer (z-50) */}
             <DragProxy interactionState={engine.interactionState} />
         </div>
     );
 };
+
+export const VisualFlowBuilder = NodeEditor;
 

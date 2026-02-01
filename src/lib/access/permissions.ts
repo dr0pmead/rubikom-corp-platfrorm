@@ -21,6 +21,22 @@ export const Permissions = {
     // Access
     ACCESS_VIEW: "access.view",
     ACCESS_MANAGE: "access.manage",
+
+    // Meta / Lists
+    META_LISTS_READ: "meta.lists.read",
+    META_LISTS_MANAGE: "meta.lists.manage",
+    META_ADVANCED_READ: "meta.advanced.read",
+    META_ADVANCED_WRITE: "meta.advanced.write",
+
+    // Integrations
+    INTEGRATIONS_READ: "integration.admin.read",
+    INTEGRATIONS_MANAGE: "integration.admin.manage",
+
+    // Loyalty Graph Rules
+    LOYALTY_GRAPH_RULES_READ: "loyalty.graph_rules.read",
+    LOYALTY_GRAPH_RULES_CREATE: "loyalty.graph_rules.create",
+    LOYALTY_GRAPH_RULES_UPDATE: "loyalty.graph_rules.update",
+    LOYALTY_GRAPH_RULES_DELETE: "loyalty.graph_rules.delete",
 } as const;
 
 export type Permission = typeof Permissions[keyof typeof Permissions];

@@ -55,6 +55,13 @@ export interface NodeDefinition {
         component?: React.ComponentType<any>; // Custom (Advanced)
     };
 
+    // Flow behavior (meta-driven)
+    flow?: {
+        branches?: { id: string; label: string }[];
+        allowNext?: boolean;
+        allowBody?: boolean;
+    };
+
     // Server/Executor Logic (Opaque to Frontend)
     executor?: {
         kind: 'action' | 'condition' | 'loop' | 'trigger';
@@ -83,20 +90,16 @@ class NodeRegistry {
 export const getRegistryGroups = (mode: string = 'standard') => {
     const all = registry.getAll();
 
-    // Simple categorization strategy
     const groups = [
-        {
-            id: 'logic',
-            title: 'Logic & Flow',
-            // Return TYPES (strings), not objects, because Sidebar maps them to getNodeDefinition
-            items: all.filter(n => ['start', 'end', 'condition', 'loop'].includes(n.type)).map(n => n.type)
-        },
-        {
-            id: 'actions',
-            title: 'Actions',
-            items: all.filter(n => n.type === 'action' || (!['start', 'end', 'condition', 'loop', 'group'].includes(n.type) && n.type !== 'trigger')).map(n => n.type)
-        }
-    ];
+        { id: 'trigger', title: 'Triggers' },
+        { id: 'logic', title: 'Logic' },
+        { id: 'action', title: 'Actions' },
+        { id: 'utility', title: 'Utility' },
+        { id: 'misc', title: 'Other' }
+    ].map((group) => ({
+        ...group,
+        items: all.filter(n => n.group === group.id).map(n => n.type)
+    }));
 
     return groups.filter(g => g.items.length > 0);
 };

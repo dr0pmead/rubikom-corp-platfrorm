@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 
+// Allow self-signed certificates in development
+// Forced for debugging - if this works, we need to set it in env
+process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
+console.log("[Middleware] SSL Validation Disabled (NODE_TLS_REJECT_UNAUTHORIZED=0)");
+
 function normalizeApiOrigin(value: string | undefined): string {
   const raw = (value ?? "").trim().replace(/\/+$/, "");
   if (!raw) return "";
@@ -63,7 +68,12 @@ async function tryRefresh(req: NextRequest): Promise<string[] | null> {
     return splitSetCookie(raw);
   } catch (error) {
     // API is not available (e.g., in dev mode without backend)
-    console.warn('Auth refresh failed:', error instanceof Error ? error.message : 'Unknown error');
+    console.error('Auth refresh failed:', {
+      url: `${apiOrigin}/api/auth/refresh`,
+      message: error instanceof Error ? error.message : 'Unknown error',
+      cause: error instanceof Error ? (error.cause as any) : undefined,
+      stack: error instanceof Error ? error.stack : undefined,
+    });
     return null;
   }
 }

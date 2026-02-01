@@ -3,6 +3,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Button, Text, TextInput, Select } from '@gravity-ui/uikit';
 import { Xmark } from '@gravity-ui/icons';
 import type { FlowNode } from '../types';
+import { useNodeCatalog } from '../store/catalog';
+import type { SchemaField } from '../registry';
 
 interface SettingsDrawerProps {
     isOpen: boolean;
@@ -12,6 +14,63 @@ interface SettingsDrawerProps {
 }
 
 export const SettingsDrawer = ({ isOpen, node, onClose, onUpdate }: SettingsDrawerProps) => {
+    const definition = useNodeCatalog((s) => (node ? s.getDefinition(node.type) : undefined));
+    const schema = definition?.settings?.schema;
+
+    const normalizeValue = (field: SchemaField, raw: string) => {
+        if (field.type === 'number') {
+            const next = Number(raw);
+            return Number.isFinite(next) ? next : raw;
+        }
+        return raw;
+    };
+
+    const renderField = (field: SchemaField) => {
+        const currentValue = node?.data?.[field.key];
+        const label = field.label || field.key;
+        const placeholder = field.placeholder;
+        const displayValue = currentValue ?? '';
+
+        if (field.type === 'boolean') {
+            return (
+                <Select
+                    size="l"
+                    value={[String(Boolean(currentValue))]}
+                    onUpdate={(vals) => onUpdate(node!.id, { [field.key]: vals[0] === 'true' })}
+                    options={[
+                        { value: 'true', content: "\u0414\u0430" },
+                        { value: 'false', content: "\u041d\u0435\u0442" },
+                    ]}
+                />
+            );
+        }
+
+        if (field.type === 'select' && field.options) {
+            const options = (Array.isArray(field.options) ? field.options : []).map((option) =>
+                typeof option === 'string' ? { value: option, content: option } : option
+            );
+
+            return (
+                <Select
+                    size="l"
+                    value={currentValue ? [String(currentValue)] : []}
+                    onUpdate={(vals) => onUpdate(node!.id, { [field.key]: vals[0] })}
+                    options={options}
+                    placeholder={field.placeholder}
+                />
+            );
+        }
+
+        return (
+            <TextInput
+                size="l"
+                value={displayValue}
+                placeholder={placeholder}
+                onChange={(e) => onUpdate(node!.id, { [field.key]: normalizeValue(field, e.target.value) })}
+            />
+        );
+    };
+
     // If no node, we don't render content but we still might need AnimatePresence to work, 
     // but the logic below checks isOpen && node.
 
@@ -39,7 +98,7 @@ export const SettingsDrawer = ({ isOpen, node, onClose, onUpdate }: SettingsDraw
                         {/* Header */}
                         <div className="p-6 border-b border-zinc-100 dark:border-zinc-800 flex justify-between items-center bg-zinc-50/50 dark:bg-zinc-900/50 backdrop-blur">
                             <div>
-                                <Text variant="subheader-2">Settings</Text>
+                                <Text variant="subheader-2">\u041d\u0430\u0441\u0442\u0440\u043e\u0439\u043a\u0438</Text>
                                 <div className="text-xs text-zinc-400 mt-1">ID: {node.id}</div>
                             </div>
                             <Button view="flat" size="l" onClick={onClose}>
@@ -50,9 +109,9 @@ export const SettingsDrawer = ({ isOpen, node, onClose, onUpdate }: SettingsDraw
                         {/* Content Form (Dynamic based on Node Type) */}
                         <div className="flex-1 overflow-y-auto p-6 space-y-6">
 
-                            {/* Common Field: Title */}
+{/* Common Field: Title */}
                             <div className="space-y-2">
-                                <Text color="secondary">Node Title</Text>
+                                <Text color="secondary">\u041d\u0430\u0437\u0432\u0430\u043d\u0438\u0435 \u043d\u043e\u0434\u044b</Text>
                                 <TextInput
                                     size="l"
                                     value={node.data.title}
@@ -60,9 +119,9 @@ export const SettingsDrawer = ({ isOpen, node, onClose, onUpdate }: SettingsDraw
                                 />
                             </div>
 
-                            {/* Common Field: Description */}
+{/* Common Field: Title */}
                             <div className="space-y-2">
-                                <Text color="secondary">Description</Text>
+                                <Text color="secondary">\u041e\u043f\u0438\u0441\u0430\u043d\u0438\u0435 \u043d\u043e\u0434\u044b</Text>
                                 <TextInput
                                     size="l"
                                     value={node.data.description || ''}
@@ -71,94 +130,28 @@ export const SettingsDrawer = ({ isOpen, node, onClose, onUpdate }: SettingsDraw
                             </div>
 
                             {/* Specific Fields Logic */}
-                            {node.type === 'condition' && (
-                                <div className="p-4 rounded-xl bg-blue-50 dark:bg-blue-900/20 border border-blue-100 dark:border-blue-800">
-                                    <Text variant="body-2" className="text-blue-600 dark:text-blue-400">
-                                        Condition Settings Placeholder: Rules Engine Config
-                                    </Text>
-                                </div>
-                            )}
 
-                            {/* Loop Settings */}
-                            {node.type === 'loop' && (
+{/* Schema-driven Settings */}
+
+{schema?.fields?.length ? (
                                 <div className="space-y-4">
-                                    <div className="space-y-2">
-                                        <Text color="secondary">Loop Mode</Text>
-                                        <Select
-                                            size="l"
-                                            value={[node.data.loopType || 'while']}
-                                            onUpdate={(vals) => onUpdate(node.id, { loopType: vals[0] })}
-                                            options={[
-                                                { value: 'while', content: 'While (Condition)' },
-                                                { value: 'iterator', content: 'Iterator (List)' }
-                                            ]}
-                                        />
-                                    </div>
-
-                                    {node.data.loopType === 'iterator' && (
-                                        <div className="p-4 rounded-xl bg-violet-50 dark:bg-violet-900/20 border border-violet-100 dark:border-violet-800 space-y-2">
-                                            <Text variant="caption-2" color="secondary" className="uppercase tracking-wider">Iterator Config</Text>
-                                            <div className="space-y-2">
-                                                <Text color="secondary">Source List Variable</Text>
-                                                <TextInput
-                                                    placeholder="e.g. Candidates"
-                                                    value={node.data.loopSource || ''}
-                                                    onChange={(e) => onUpdate(node.id, { loopSource: e.target.value })}
-                                                />
-                                            </div>
+                                    {schema.fields.map((field) => (
+                                        <div key={field.key} className="space-y-2">
+                                            <Text color="secondary">
+                                                {field.label || field.key}
+                                            </Text>
+                                            {renderField(field)}
                                         </div>
-                                    )}
-
-                                    {(node.data.loopType === 'while' || !node.data.loopType) && (
-                                        <div className="p-4 rounded-xl bg-violet-50 dark:bg-violet-900/20 border border-violet-100 dark:border-violet-800 space-y-3">
-                                            <Text variant="caption-2" color="secondary" className="uppercase tracking-wider">While Condition</Text>
-                                            <div className="grid grid-cols-3 gap-2">
-                                                <div className="col-span-1">
-                                                    <TextInput
-                                                        placeholder="Var"
-                                                        value={node.data.conditionVar || ''}
-                                                        onChange={(e) => onUpdate(node.id, { conditionVar: e.target.value })}
-                                                    />
-                                                </div>
-                                                <div className="col-span-1">
-                                                    <Select
-                                                        value={[node.data.conditionOp || 'eq']}
-                                                        onUpdate={(vals) => onUpdate(node.id, { conditionOp: vals[0] })}
-                                                        options={[
-                                                            { value: 'eq', content: '==' },
-                                                            { value: 'neq', content: '!=' },
-                                                            { value: 'gt', content: '>' },
-                                                            { value: 'lt', content: '<' }
-                                                        ]}
-                                                    />
-                                                </div>
-                                                <div className="col-span-1">
-                                                    <TextInput
-                                                        placeholder="Val"
-                                                        value={node.data.conditionVal || ''}
-                                                        onChange={(e) => onUpdate(node.id, { conditionVal: e.target.value })}
-                                                    />
-                                                </div>
-                                            </div>
-                                        </div>
-                                    )}
+                                    ))}
                                 </div>
-                            )}
+                            ) : null}
 
-                            {/* Actions / Integrations */}
-                            {node.type === 'action' && (
-                                <div className="p-4 rounded-xl bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-100 dark:border-zinc-800">
-                                    <Text variant="caption-2" color="secondary" className="uppercase tracking-wider mb-2">Parameters</Text>
-                                    <div className="text-sm text-zinc-500">No parameters configured for this action.</div>
-                                </div>
-                            )}
-
-                        </div>
+</div>
 
                         {/* Footer */}
                         <div className="p-6 border-t border-zinc-100 dark:border-zinc-800">
                             <Button view="action" size="l" width="max" onClick={onClose}>
-                                Save Changes
+                                \u0421\u043e\u0445\u0440\u0430\u043d\u0438\u0442\u044c
                             </Button>
                         </div>
                     </motion.div>

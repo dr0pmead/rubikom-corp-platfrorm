@@ -1,29 +1,35 @@
-"use client";
+﻿"use client";
 
-export function UsersList() {
-    const users = [
-        { name: 'Админ', initials: 'АД', online: true },
-        { name: 'Иван Иванов', initials: 'ИИ', online: true },
-        { name: 'Мария Петрова', initials: 'МП', online: false },
-        { name: 'Алексей Сидоров', initials: 'АС', online: true },
-        { name: 'Елена Смирнова', initials: 'ЕС', online: false },
-    ];
+export interface UserSummary {
+  id: string;
+  name: string;
+  initials: string;
+  online?: boolean;
+}
 
-    return (
-        <div className="flex flex-col items-center gap-2 p-2">
-            {users.map((user, index) => (
-                <div key={index} className="relative">
-                    <div
-                        className="w-8 h-8 rounded-full bg-brand-red/10 flex items-center justify-center cursor-pointer hover:bg-brand-red/20 transition-colors"
-                        title={user.name}
-                    >
-                        <span className="text-xs font-semibold text-brand-red">{user.initials}</span>
-                    </div>
-                    {user.online && (
-                        <div className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-success rounded-full border-2 border-surface"></div>
-                    )}
-                </div>
-            ))}
+interface UsersListProps {
+  visible: boolean;
+  users?: UserSummary[];
+}
+
+export function UsersList({ visible, users = [] }: UsersListProps) {
+  if (!visible) return null;
+
+  return (
+    <div className="flex flex-col items-center gap-2 p-2">
+      {users.map((user) => (
+        <div key={user.id} className="relative">
+          <div
+            className="h-8 w-8 rounded-[12px] bg-surface flex items-center justify-center text-[11px] font-medium text-foreground/70"
+            title={user.name}
+          >
+            {user.initials}
+          </div>
+          {user.online ? (
+            <div className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border border-surface bg-green-500" />
+          ) : null}
         </div>
-    );
+      ))}
+    </div>
+  );
 }

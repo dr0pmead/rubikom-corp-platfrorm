@@ -116,7 +116,7 @@ const layoutNodeRecursive = (
         return nextLayoutAnchor;
     }
 
-    if ((node.type === 'condition' || node.type === 'switch') && node.branches && node.branches.length > 0) {
+    if (node.branches && node.branches.length > 0) {
         // --- CONDITION/SWITCH LOGIC ---
 
         // Distribute Branches
@@ -124,7 +124,7 @@ const layoutNodeRecursive = (
         const dist = distributeBranches(nodeX, branchWidths, ctx);
 
         // CONFIG: Adaptive Layout (Hybrid for 2+ branches)
-        const useSideExits = (node.type === 'condition' || node.type === 'switch') && node.branches.length >= 2;
+        const useSideExits = node.branches.length >= 2;
 
         // Determine Vertical Levels
         const bottomOfParent = nodeY + ctx.config.NODE_HEIGHT;
@@ -230,8 +230,12 @@ const layoutNodeRecursive = (
 
             // Level 4: Content Start (Strict Gap)
             // Ensure gap starts AFTER the badge
-            const contentStartY = valueTopY + ctx.config.VALUE_NODE_HEIGHT + 40; // Hardcoded safety margin
-            createRoute(ctx, `val-to-content-${node.id}-${i}`, 'straight', [{ x: centerX, y: valueTopY }, { x: centerX, y: contentStartY }]);
+            const badgeBottomY = valueTopY + ctx.config.VALUE_NODE_HEIGHT;
+            const contentStartY = badgeBottomY + 40; // Hardcoded safety margin
+            createRoute(ctx, `val-to-content-${node.id}-${i}`, 'straight', [
+                { x: centerX, y: badgeBottomY },
+                { x: centerX, y: contentStartY }
+            ]);
 
             const branchStartAnchor = createAnchor(ctx, `branch-start-${node.id}-${i}`, 'branch-start', centerX, contentStartY, node.id, 'branch-start', { branchIndex: i, branchId: branch.id });
 
@@ -306,7 +310,7 @@ const layoutNodeRecursive = (
         }
         return nextLayoutAnchor;
 
-    } else if (node.type === 'loop') {
+    } else if (node.bodyRootId) {
         // --- LOOP LOGIC (Parallel Model) ---
 
         // 1. Bus
@@ -415,18 +419,11 @@ const layoutNodeRecursive = (
         // Interactive Slot (Middle)
         // This is where the user clicks/drops to insert
 
-        // CONSTRAINT: Lock Start Node
-        // Do not allow inserting before the user's Root Node (effectively "above start").
-        // Only allow if the flow is empty (system-start -> system-end).
-        const isBlockedStart = node.id === 'system-start' && node.next !== 'system-end';
-
-        if (!isBlockedStart) {
-            createAnchor(ctx, `slot-${node.id}`, 'slot', nodeX, slotY, node.id, 'linear-next', {
-                parentNodeId: node.id,
-                containerType: 'main',
-                isInteractive: true
-            });
-        }
+        createAnchor(ctx, `slot-${node.id}`, 'slot', nodeX, slotY, node.id, 'linear-next', {
+            parentNodeId: node.id,
+            containerType: 'main',
+            isInteractive: true
+        });
 
         // Virtual Anchor for Next Node Layout
         // This is NOT interactive, it just tells the recursion where to place the next node
@@ -446,7 +443,7 @@ const stitchFlows = (routes: LayoutRoute[]): { flows: import('./LayoutEngine.typ
     const pKey = (p: { x: number; y: number }) => `${Math.round(p.x)},${Math.round(p.y)}`;
 
     // Build Adjacency Graph (Start -> Route)
-    const routesByStart = new Map<string, LayoutRoute>();
+    const routesByStart = new Map<string, LayoutRoute[]>();
     const routesByEnd = new Map<string, LayoutRoute[]>(); // Multiple incoming means merge
 
     routes.forEach(r => {
@@ -454,7 +451,9 @@ const stitchFlows = (routes: LayoutRoute[]): { flows: import('./LayoutEngine.typ
         const start = pKey(r.points[0]);
         const end = pKey(r.points[r.points.length - 1]);
 
-        routesByStart.set(start, r);
+        if (!routesByStart.has(start)) routesByStart.set(start, []);
+        routesByStart.get(start)!.push(r);
+
         if (!routesByEnd.has(end)) routesByEnd.set(end, []);
         routesByEnd.get(end)!.push(r);
     });
@@ -473,12 +472,14 @@ const stitchFlows = (routes: LayoutRoute[]): { flows: import('./LayoutEngine.typ
 
         const startKey = pKey(startRoute.points[0]);
         const incoming = routesByEnd.get(startKey) || [];
+        const outgoing = routesByStart.get(startKey) || [];
 
         // START CONDITION:
         // - No incoming (Root)
         // - Multiple incoming (Merge)
-        // - Incoming is NOT linear aligned? (Simplified: Just count)
-        if (incoming.length === 0 || incoming.length > 1) {
+        // - Branch Point (Outgoing > 1).
+
+        if (incoming.length === 0 || incoming.length > 1 || outgoing.length > 1) {
 
             let curr: LayoutRoute | undefined = startRoute;
             const pathPoints: { x: number; y: number }[] = [];
@@ -501,19 +502,26 @@ const stitchFlows = (routes: LayoutRoute[]): { flows: import('./LayoutEngine.typ
 
                 // Find next
                 const endKey = pKey(curr.points[curr.points.length - 1]);
-                const nextRoute = routesByStart.get(endKey);
+                const nextList = routesByStart.get(endKey) ?? [];
 
                 // Stop if:
                 // 1. No next route
                 // 2. Next route has multiple incoming (Merge point)
-                const nextIncoming = routesByEnd.get(endKey) || [];
-                if (nextIncoming.length > 1) {
-                    // Stop at Merge Point
+                // 3. Ambiguous next (Branching) - Stitching stops at branches too
+
+                if (nextList.length !== 1) {
                     curr = undefined;
                 } else {
-                    curr = nextRoute;
-                    // Cycle check
-                    if (curr && usedRoutes.has(curr.id)) curr = undefined;
+                    const nextRoute = nextList[0];
+                    const nextIncoming = routesByEnd.get(endKey) || [];
+
+                    if (nextIncoming.length > 1) {
+                        // Stop at Merge Point
+                        curr = undefined;
+                    } else {
+                        curr = nextRoute;
+                        if (curr && usedRoutes.has(curr.id)) curr = undefined;
+                    }
                 }
             }
 
@@ -521,7 +529,7 @@ const stitchFlows = (routes: LayoutRoute[]): { flows: import('./LayoutEngine.typ
                 flows.push({
                     id: flowId,
                     points: pathPoints,
-                    type: 'main' // TODO: Distinguish branch/return if needed, but 'main' is generic for visual path
+                    type: 'main'
                 });
             }
         }

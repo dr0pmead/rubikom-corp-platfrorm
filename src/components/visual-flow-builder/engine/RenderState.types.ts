@@ -44,11 +44,8 @@ export interface RenderEdgeState {
     // Note: These are RELATIVE to anchors or generic control points. 
     // The Renderer will bind successful start/end to the Node's animated position.
     points: Vec2[];
+    points: Vec2[];
     type: 'straight' | 'elbow' | 'bus';
-}
-
-// For 'drag'
-draggedNodeId ?: string;
 }
 
 export interface RenderPathState {

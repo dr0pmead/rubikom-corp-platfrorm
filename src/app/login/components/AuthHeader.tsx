@@ -1,4 +1,5 @@
-import { Button, Icon } from '@gravity-ui/uikit';
+import { Icon } from '@gravity-ui/uikit';
+import { Button } from "@/components/rplus-ui/Button";
 import { ArrowLeft as ArrowLeftIcon } from '@gravity-ui/icons';
 import { AuthStep } from '../logic';
 

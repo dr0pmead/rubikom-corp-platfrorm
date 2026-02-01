@@ -50,7 +50,7 @@ export const measureStructure = (
     let branchDistributionWidth = 0;
     let branchWidths: number[] = [];
 
-    if ((node.type === 'condition' || node.type === 'switch') && node.branches && node.branches.length > 0) {
+    if (node.branches && node.branches.length > 0) {
 
         // Measure Branches
         branchWidths = node.branches.map(b =>
@@ -70,7 +70,7 @@ export const measureStructure = (
             width = Math.max(width, nextDims.width);
         }
 
-    } else if (node.type === 'loop') {
+    } else if (node.bodyRootId) {
         // Loop measures: Parallel Layout of Body and Next (Exit)
         // Width = BodyWidth (with return gap) + NextWidth + Gap
 

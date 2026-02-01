@@ -3,7 +3,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { Button } from '@gravity-ui/uikit';
 import { FlowNode } from '../../types';
-import { NodeDefinition, resolveDefinition } from '../universal/GenericNode.definition';
+import { NodeDefinition } from '../../registry';
+import { useNodeCatalog } from '../../store/catalog';
 import { NodeSettingsForm } from './NodeSettingsForm';
 import { X } from 'lucide-react';
 
@@ -31,51 +32,11 @@ export const NodeSettingsDrawer = ({
 
     // Click Outside Handling
     useEffect(() => {
-        if (!open) return;
-        const handleClickOutside = (event: MouseEvent) => {
-            if (sidebarRef.current && !sidebarRef.current.contains(event.target as Node)) {
-                onClose();
-            }
-        };
-        document.addEventListener('click', handleClickOutside, true);
-        return () => {
-            document.removeEventListener('click', handleClickOutside, true);
-        };
-    }, [open, onClose]);
-
-    // Data Sync
-    useEffect(() => {
         if (open && nodeId) {
-            // Check for Virtual Branch ID
-            if (nodeId.includes('::branch::')) {
-                const [parentId, , branchId] = nodeId.split('::');
-                const parent = getNode(parentId);
-                if (parent && parent.branches) {
-                    const branch = parent.branches.find(b => b.id === branchId);
-                    if (branch) {
-                        // Create Virtual Node for Settings
-                        setActiveNode({
-                            id: nodeId,
-                            type: 'branch-config', // Virtual Type
-                            data: {
-                                title: branch.label,
-                                description: 'Настройка ветки условия',
-                                parentId,
-                                branchId,
-                                // Copy generic settings if needed
-                            }
-                        } as any);
-                        setHeaderTitle(branch.label);
-                        return;
-                    }
-                }
-            }
-
-            // Standard Node
             const node = getNode(nodeId);
             setActiveNode(node);
             if (node) {
-                setHeaderTitle(node.data.title || 'НОВЫЙ УЗЕЛ');
+                setHeaderTitle(node.data.title || '\u0411\u0435\u0437 \u043d\u0430\u0437\u0432\u0430\u043d\u0438\u044f');
             }
         }
     }, [open, nodeId, getNode]);
@@ -83,22 +44,6 @@ export const NodeSettingsDrawer = ({
     // Save Title on Blur
     const handleTitleBlur = () => {
         if (!nodeId || !activeNode) return;
-
-        // Virtual Branch Save
-        if (activeNode.type === 'branch-config' && headerTitle !== activeNode.data.title) {
-            const { parentId, branchId } = activeNode.data;
-            const parent = getNode(parentId);
-            if (parent && parent.branches) {
-                const newBranches = parent.branches.map(b =>
-                    b.id === branchId ? { ...b, label: headerTitle } : b
-                );
-                onSave(parentId, { branches: newBranches });
-                // Update local state to reflect change
-                setActiveNode({ ...activeNode, data: { ...activeNode.data, title: headerTitle } });
-            }
-            return;
-        }
-
         // Standard Node Save
         if (headerTitle !== activeNode.data.title) {
             onSave(nodeId, { title: headerTitle });
@@ -115,7 +60,7 @@ export const NodeSettingsDrawer = ({
     }, [open]);
 
     const node = open && nodeId ? getNode(nodeId) : activeNode;
-    const definition = node ? resolveDefinition(node) : undefined;
+    const definition = useNodeCatalog((s) => (node ? s.getDefinition(node.type) : undefined));
 
     return (
         <AnimatePresence>
@@ -156,7 +101,7 @@ export const NodeSettingsDrawer = ({
                                     "text-zinc-100 font-bold text-[16px] leading-tight tracking-tight", // Reduced size
                                     "placeholder:text-zinc-600"
                                 )}
-                                placeholder="БЕЗ НАЗВАНИЯ"
+                                placeholder="\u0411\u0435\u0437 \u043d\u0430\u0437\u0432\u0430\u043d\u0438\u044f"
                             />
                             <button
                                 onClick={onClose}
@@ -198,9 +143,7 @@ export const NodeSettingsDrawer = ({
                                 <div className="w-16 h-16 rounded-2xl bg-white/5 flex items-center justify-center mb-4 shrink-0">
                                     <X size={32} className="text-zinc-500" />
                                 </div>
-                                <span className="text-zinc-400 font-medium text-sm">
-                                    Нет дополнительных настроек
-                                </span>
+                                <span className="text-zinc-400 font-medium text-sm">\u041d\u0435\u0442 \u0434\u043e\u043f\u043e\u043b\u043d\u0438\u0442\u0435\u043b\u044c\u043d\u044b\u0445 \u043d\u0430\u0441\u0442\u0440\u043e\u0435\u043a</span>
                             </div>
                         )}
                     </div>
@@ -213,19 +156,12 @@ export const NodeSettingsDrawer = ({
                                 size="l"
                                 className="w-full text-zinc-400 hover:text-zinc-100 hover:bg-white/5 cursor-pointer"
                                 onClick={onClose}
-                            >
-                                Отмена
-                            </Button>
+                            >\u041e\u0442\u043c\u0435\u043d\u0430</Button>
                             <Button
                                 view="action"
                                 size="l"
                                 className="w-full font-bold cursor-pointer"
-                                onClick={() => {
-                                    onClose();
-                                }}
-                            >
-                                Применить
-                            </Button>
+                                onClick={() =>\u041f\u0440\u0438\u043c\u0435\u043d\u0438\u0442\u044c</Button>
                         </div>
                     )}
                 </motion.aside>

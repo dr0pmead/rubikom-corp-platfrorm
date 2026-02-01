@@ -1,21 +1,22 @@
-﻿"use client";
+"use client";
 
 import React, { useMemo, useState } from "react";
 import { Button } from "@gravity-ui/uikit";
 import { toast } from "sonner";
 import type { HrCustomFieldDefinition } from "@/lib/hr/api";
 import { downloadHrFile, fetchHrFileBlob, uploadHrFile, uploadHrProfilePhoto } from "@/lib/hr/api";
-import { CustomFieldInput } from "@/components/hr/custom-fields/CustomFieldInput";
+import { CustomFieldInput } from "@/components/fields/CustomFieldInput";
+import { AlertTriangle } from "lucide-react";
 
 type ValueMap = Record<string, unknown>;
 
-interface HrCustomFieldsSectionProps {
+interface FieldProfileSectionProps {
   userId: string;
   definitions: HrCustomFieldDefinition[];
   values: ValueMap;
   setValues: (values: ValueMap) => void;
   canEdit: boolean;
-  onSave: () => void;
+  onSave: (items: { fieldKey: string; value: unknown }[]) => void;
   saveLoading: boolean;
 }
 
@@ -37,7 +38,7 @@ function normalizeGroupName(group: string) {
   return group;
 }
 
-export function HrCustomFieldsSection({
+export function FieldProfileSection({
   userId,
   definitions,
   values,
@@ -45,8 +46,9 @@ export function HrCustomFieldsSection({
   canEdit,
   onSave,
   saveLoading,
-}: HrCustomFieldsSectionProps) {
+}: FieldProfileSectionProps) {
   const [uploadingKey, setUploadingKey] = useState<string | null>(null);
+  const [dirtyFields, setDirtyFields] = useState<Set<string>>(new Set());
 
   const hiddenKeys = useMemo(
     () => new Set(["login", "email", "phone", "password", "firstName", "lastName", "middleName"]),
@@ -72,10 +74,15 @@ export function HrCustomFieldsSection({
       map.set(label, list);
     }
     return Array.from(map.entries());
-  }, [definitions]);
+  }, [definitions, hiddenKeys]);
 
   function updateValue(key: string, value: unknown) {
     setValues({ ...values, [key]: value });
+    if (!dirtyFields.has(key)) {
+      const next = new Set(dirtyFields);
+      next.add(key);
+      setDirtyFields(next);
+    }
   }
 
   function getValue(key: string): unknown {
@@ -135,6 +142,17 @@ export function HrCustomFieldsSection({
     if (!fileId || typeof fileId !== "string") return;
     const res = await downloadHrFile(userId, fileId, fieldKey);
     if (!res.ok) toast.error(res.error);
+  }
+
+  async function handleSave() {
+    if (!canEdit) return;
+    if (dirtyFields.size === 0) return;
+    const items = Array.from(dirtyFields).map((fieldKey) => ({
+      fieldKey,
+      value: values[fieldKey],
+    }));
+    await onSave(items);
+    setDirtyFields(new Set());
   }
 
   if (definitions.length === 0) {
@@ -201,7 +219,7 @@ export function HrCustomFieldsSection({
               const label = field.required ? `${field.label} *` : field.label;
 
               return (
-                <FormField key={field.key} label={label}>
+                <FormField key={field.key} label={label} isDirty={dirtyFields.has(field.key)}>
                   <CustomFieldInput
                     userId={userId}
                     field={field}
@@ -221,7 +239,7 @@ export function HrCustomFieldsSection({
 
       {canEdit && (
         <div className="flex justify-end">
-          <Button view="action" size="l" onClick={onSave} loading={saveLoading}>
+          <Button view="action" size="l" onClick={handleSave} loading={saveLoading} disabled={dirtyFields.size === 0}>
             Сохранить данные профиля
           </Button>
         </div>
@@ -230,13 +248,27 @@ export function HrCustomFieldsSection({
   );
 }
 
-function FormField({ label, children }: { label: string; children: React.ReactNode }) {
+function FormField({
+  label,
+  children,
+  isDirty,
+}: {
+  label: string;
+  children: React.ReactNode;
+  isDirty?: boolean;
+}) {
   return (
     <div className="space-y-2">
-      <div className="text-[11px] font-semibold text-foreground/70">{label}</div>
+      <div className="flex items-center gap-2 text-[11px] font-semibold text-foreground/70">
+        <span>{label}</span>
+        {isDirty && (
+          <span className="flex items-center gap-1 text-[11px] text-amber-400">
+            <AlertTriangle size={12} />
+            Изменено
+          </span>
+        )}
+      </div>
       {children}
     </div>
   );
 }
-
-

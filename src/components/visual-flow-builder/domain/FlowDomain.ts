@@ -1,5 +1,6 @@
 
 import { FlowNode } from '../types';
+import { useNodeCatalog } from '../store/catalog';
 import { AnchorMeta, InteractionIntent } from '../engine/InteractionEngine.types';
 
 // --- HELPER: Detach Node ---
@@ -140,21 +141,28 @@ export const applyIntent = (
             return { nodes: nextNodes, rootId: nextRootId };
         }
         const newNodeId = intent.tempId || crypto.randomUUID();
+        const definition = useNodeCatalog.getState().definitions[intent.nodeType];
+        const baseData: Record<string, any> = {};
+        if (definition?.title) baseData.title = definition.title;
+        if (definition?.description) baseData.description = definition.description;
+        if (definition?.icon) baseData.icon = definition.icon;
 
         // Create Node
         if (!nextNodes[newNodeId]) {
             nextNodes[newNodeId] = {
                 id: newNodeId,
                 type: intent.nodeType,
-                data: { title: 'New Node', isPreview: intent.tempId ? true : false, isNew: !intent.tempId }
+                data: {
+                    title: definition?.title ?? 'Node',
+                    isPreview: intent.tempId ? true : false,
+                    isNew: !intent.tempId,
+                    ...baseData
+                }
             };
 
-            // Auto-populate structure
-            if (intent.nodeType === 'condition' || intent.nodeType === 'switch') {
-                nextNodes[newNodeId].data.title = 'Условие';
-                nextNodes[newNodeId].branches = [{ id: '1', label: 'Ветка 1' }, { id: '2', label: 'Ветка 2' }];
-            } else if (intent.nodeType === 'loop') {
-                nextNodes[newNodeId].data.title = 'Цикл';
+            // Auto-populate structure from meta flow
+            if (definition?.flow?.branches?.length) {
+                nextNodes[newNodeId].branches = definition.flow.branches.map((b) => ({ ...b }));
             }
         }
 

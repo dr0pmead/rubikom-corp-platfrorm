@@ -1,26 +1,13 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Briefcase, ChevronRight, Gift, House, LayoutHeader, Persons, FolderOpen } from "@gravity-ui/icons";
+import { Briefcase, ChevronRight, Persons, FolderOpen, Shield, ListUl, Link, Gift } from "@gravity-ui/icons";
 import { Icon } from "@gravity-ui/uikit";
 import Image from "next/image";
 import gsap from "gsap";
 import { useAuthStore } from "@/lib/auth/store";
 import { MenuGroup } from "./menu-group";
 import { SettingsMenu } from "./settings-menu";
-
-const COLLABORATIVE_GROUP = {
-  id: "collaborative",
-  title: "Совместная работа",
-  icon: Persons,
-  items: [
-    { icon: House, label: "Главная", href: "/dashboard" },
-    { icon: House, label: "Группы", href: "/groups" },
-    { icon: LayoutHeader, label: "Лента", href: "/feed" },
-    { icon: Briefcase, label: "Мессенджер", href: "/messenger" },
-    { icon: Gift, label: "Календарь", href: "/calendar" },
-  ],
-};
 
 const HR_GROUP = {
   id: "hr",
@@ -33,23 +20,24 @@ const HR_GROUP = {
   ],
 };
 
-const OTHER_GROUPS = [
-  {
-    id: "content",
-    title: "Разделы",
-    icon: LayoutHeader,
-    items: [
-      { icon: Persons, label: "Пользователи", href: "/users", permission: "users.read" },
-    ],
-  },
-];
+const ADMIN_GROUP = {
+  id: "admin",
+  title: "Администрирование",
+  icon: Shield,
+  items: [
+    { icon: Shield, label: "Права доступа", href: "/admin/access", permission: "access.roles.read" },
+    { icon: ListUl, label: "Списки", href: "/admin/lists", permission: "meta.lists.read" },
+    { icon: Link, label: "Интеграции", href: "/admin/integrations", permission: "integration.admin.read" },
+    { icon: Gift, label: "Лояльность", href: "/admin/loyalty", permission: "loyalty.graph_rules.read" },
+  ],
+};
 
 interface SidebarProps {
   defaultCollapsed?: boolean;
   defaultExpandedGroups?: string[];
 }
 
-export function Sidebar({ defaultCollapsed = false, defaultExpandedGroups = ["collaborative", "hr"] }: SidebarProps) {
+export function Sidebar({ defaultCollapsed = false, defaultExpandedGroups = ["hr", "admin"] }: SidebarProps) {
   const [isCollapsed, setIsCollapsed] = useState(defaultCollapsed);
   const [expandedGroups, setExpandedGroups] = useState<string[]>(defaultExpandedGroups);
   const loaded = useAuthStore((s) => s.loaded);
@@ -132,13 +120,13 @@ export function Sidebar({ defaultCollapsed = false, defaultExpandedGroups = ["co
     });
 
   return (
-    <div className="h-screen p-3">
+    <div className="h-screen">
       <aside
         ref={sidebarRef}
         suppressHydrationWarning
         className={`
           relative
-          h-full flex flex-col bg-surface rounded-[24px] transition-all duration-300 ease-out
+          h-full flex flex-col bg-surface transition-all duration-300 ease-out
           ${isCollapsed ? "w-[72px]" : "w-[280px]"}
         `}
         style={{
@@ -157,7 +145,7 @@ export function Sidebar({ defaultCollapsed = false, defaultExpandedGroups = ["co
           }}
         />
 
-        <div className="px-5 py-5 border-b border-border/50 flex items-center gap-3">
+        <div className="h-[56px] px-4 border-b border-border/50 flex items-center gap-3">
           <div suppressHydrationWarning>
             <button
               onClick={toggleCollapse}
@@ -177,13 +165,6 @@ export function Sidebar({ defaultCollapsed = false, defaultExpandedGroups = ["co
         </div>
 
         <nav className="flex-1 overflow-y-auto p-3 space-y-1" style={{ scrollbarWidth: "none" }} suppressHydrationWarning>
-          <MenuGroup
-            {...COLLABORATIVE_GROUP}
-            isExpanded={expandedGroups.includes(COLLABORATIVE_GROUP.id)}
-            isCollapsed={isCollapsed}
-            onToggle={() => toggleGroup(COLLABORATIVE_GROUP.id)}
-          />
-
           {(() => {
             const visibleItems = resolveItems(HR_GROUP.items);
             if (visibleItems.length === 0) return null;
@@ -199,28 +180,26 @@ export function Sidebar({ defaultCollapsed = false, defaultExpandedGroups = ["co
             );
           })()}
 
-          {OTHER_GROUPS.map((group) => {
-            const visibleItems = resolveItems(group.items);
+          {(() => {
+            const visibleItems = resolveItems(ADMIN_GROUP.items);
             if (visibleItems.length === 0) return null;
-
             return (
               <MenuGroup
-                key={group.id}
-                {...group}
+                key={ADMIN_GROUP.id}
+                {...ADMIN_GROUP}
                 items={visibleItems}
-                isExpanded={expandedGroups.includes(group.id)}
+                isExpanded={expandedGroups.includes(ADMIN_GROUP.id)}
                 isCollapsed={isCollapsed}
-                onToggle={() => toggleGroup(group.id)}
+                onToggle={() => toggleGroup(ADMIN_GROUP.id)}
               />
             );
-          })}
+          })()}
         </nav>
 
-        <div className="px-3 py-3 border-t border-border/50">
+        <div className="px-3 py-2 border-t border-border/50">
           <SettingsMenu isCollapsed={isCollapsed} />
         </div>
       </aside>
     </div>
   );
 }
-

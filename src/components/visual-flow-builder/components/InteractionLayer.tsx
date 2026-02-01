@@ -49,8 +49,8 @@ export const InteractionLayer: React.FC<InteractionLayerProps> = ({
                             exit={{ scale: 0, opacity: 0 }}
                             className="absolute rounded-full -translate-x-1/2 -translate-y-1/2 flex items-center justify-center transition-colors duration-200 shadow-sm cursor-pointer pointer-events-auto"
                             style={{
-                                left: slot.x,
-                                top: slot.y,
+                                left: slot.x || 0,
+                                top: slot.y || 0,
                                 width: 10, // Slightly smaller base size
                                 height: 10,
                                 zIndex: 30

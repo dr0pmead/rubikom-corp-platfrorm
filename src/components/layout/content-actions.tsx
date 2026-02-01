@@ -1,6 +1,7 @@
 "use client";
 
-import { Button, Icon } from '@gravity-ui/uikit';
+import { Icon } from '@gravity-ui/uikit';
+import { Button } from "@/components/rplus-ui/Button";
 import { Plus, ArrowsRotateLeft, Funnel } from '@gravity-ui/icons';
 
 export function ContentActions() {

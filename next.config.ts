@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 
 const nextConfig: NextConfig = {
   /* config options here */
-  reactCompiler: true,
+  reactCompiler: false,
   webpack: (config) => {
     // Windows case-insensitive FS can load duplicate React copies if paths differ only by casing
     // (e.g. `RPlus.Apps` vs `rplus.apps`). Force a single resolved instance.

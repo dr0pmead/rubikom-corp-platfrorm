@@ -1,22 +1,20 @@
 "use client";
 
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useMemo } from 'react';
 import { LayoutAnchor } from '../engine/LayoutEngine.types';
-import {
-    Activity,
-    GitBranch,
-    Repeat,
-    StopCircle
-} from 'lucide-react';
+import { useNodeCatalog } from '../store/catalog';
+import { Text, Icon } from '@gravity-ui/uikit';
 
 interface InsertNodeMenuProps {
     anchor: LayoutAnchor;
-    onSelect: (type: 'action' | 'condition' | 'loop' | 'end') => void;
+    onSelect: (type: string) => void;
     onClose: () => void;
 }
 
 export const InsertNodeMenu = ({ anchor, onSelect, onClose }: InsertNodeMenuProps) => {
     const menuRef = useRef<HTMLDivElement>(null);
+    const rawGroups = useNodeCatalog(s => s.groups);
+    const definitions = useNodeCatalog(s => s.definitions);
 
     // Close on click outside
     useEffect(() => {
@@ -38,12 +36,21 @@ export const InsertNodeMenu = ({ anchor, onSelect, onClose }: InsertNodeMenuProp
 
     // Let's render absolute at anchor coordinates.
 
-    const items = [
-        { type: 'action', label: 'Action', icon: Activity, color: 'text-zinc-600 bg-white hover:bg-zinc-50' },
-        { type: 'condition', label: 'Condition', icon: GitBranch, color: 'text-indigo-600 bg-indigo-50 hover:bg-indigo-100' },
-        { type: 'loop', label: 'Loop', icon: Repeat, color: 'text-orange-600 bg-orange-50 hover:bg-orange-100' },
-        { type: 'end', label: 'End Flow', icon: StopCircle, color: 'text-red-600 bg-red-50 hover:bg-red-100' }
-    ] as const;
+    const groups = useMemo(() => {
+        const ORDER = ['logic', 'action', 'trigger', 'utility'];
+        return Object.entries(rawGroups).map(([id, items]) => ({
+            id,
+            title: id.charAt(0).toUpperCase() + id.slice(1),
+            items
+        })).sort((a, b) => {
+            const idxA = ORDER.indexOf(a.id);
+            const idxB = ORDER.indexOf(b.id);
+            if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+            if (idxA !== -1) return -1;
+            if (idxB !== -1) return 1;
+            return a.title.localeCompare(b.title);
+        });
+    }, [rawGroups]);
 
     return (
         <div
@@ -58,15 +65,31 @@ export const InsertNodeMenu = ({ anchor, onSelect, onClose }: InsertNodeMenuProp
             <div className="px-2 py-1 text-[10px] uppercase font-bold text-zinc-400 select-none">
                 Insert Node
             </div>
-            {items.map(item => (
-                <button
-                    key={item.type}
-                    onClick={() => onSelect(item.type)}
-                    className={`flex items-center gap-2 px-3 py-2 text-xs font-medium rounded-md transition-colors text-left w-full ${item.color}`}
-                >
-                    <item.icon size={14} />
-                    {item.label}
-                </button>
+            {groups.map(group => (
+                <div key={group.id} className="py-1">
+                    <Text className="px-2 pb-1 text-[9px] uppercase text-zinc-400">
+                        {group.title}
+                    </Text>
+                    {group.items.map(type => {
+                        const def = definitions[type];
+                        if (!def) return null;
+                        return (
+                            <button
+                                key={type}
+                                onClick={() => onSelect(type)}
+                                className="flex items-center gap-2 px-3 py-2 text-xs font-medium rounded-md transition-colors text-left w-full hover:bg-zinc-50 dark:hover:bg-zinc-800"
+                            >
+                                <span
+                                    className="w-5 h-5 rounded-md flex items-center justify-center"
+                                    style={{ backgroundColor: def.bgColor, color: def.color }}
+                                >
+                                    <Icon data={def.icon} size={12} />
+                                </span>
+                                {def.title || type}
+                            </button>
+                        );
+                    })}
+                </div>
             ))}
         </div>
     );

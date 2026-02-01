@@ -10,6 +10,7 @@ export interface NodeCatalogState {
     // Actions
     registerNode: (def: NodeDefinition) => void;
     registerNodes: (defs: NodeDefinition[]) => void;
+    setCatalog: (defs: NodeDefinition[]) => void;
     getDefinition: (type: string) => NodeDefinition | undefined;
     getGroups: () => { id: string; title: string; items: string[] }[];
 }
@@ -52,6 +53,22 @@ export const useNodeCatalog = create<NodeCatalogState>((set, get) => ({
 
             return { definitions: nextDefs, groups: nextGroups };
         });
+    },
+
+    setCatalog: (defs) => {
+        defs.forEach(d => registry.register(d));
+
+        const nextDefs: Record<string, NodeDefinition> = {};
+        const nextGroups: Record<string, string[]> = {};
+
+        defs.forEach(def => {
+            nextDefs[def.type] = def;
+            const g = def.group || 'misc';
+            if (!nextGroups[g]) nextGroups[g] = [];
+            nextGroups[g].push(def.type);
+        });
+
+        set({ definitions: nextDefs, groups: nextGroups });
     },
 
     getDefinition: (type) => get().definitions[type],

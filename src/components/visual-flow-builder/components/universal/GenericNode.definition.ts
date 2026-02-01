@@ -1,5 +1,5 @@
 import { registry, NodeDefinition } from '../../registry';
-import { Gear, Play, CirclePlus, Diamond, ArrowRotateRight, LayoutList } from '@gravity-ui/icons';
+import { Gear, Play, CirclePlus, Diamond } from '@gravity-ui/icons';
 
 // Register Defaults
 const DEFAULTS: NodeDefinition[] = [
@@ -11,7 +11,7 @@ const DEFAULTS: NodeDefinition[] = [
         bgColor: 'rgba(16, 185, 129, 0.1)',
         canDrag: false,
         hasSettings: false,
-        getTitle: () => 'Start'
+        getTitle: () => '\u041d\u0430\u0447\u0430\u043b\u043e'
     },
     {
         type: 'end',
@@ -20,75 +20,27 @@ const DEFAULTS: NodeDefinition[] = [
         color: '#F43F5E',
         bgColor: 'rgba(244, 63, 94, 0.1)',
         canDrag: false,
-        hasSettings: true, // Typically End doesn't have settings, user logic might vary
-        getTitle: () => 'End'
+        hasSettings: true,
+        getTitle: () => '\u041a\u043e\u043d\u0435\u0446'
     },
     {
         type: 'action',
         group: 'action',
-        title: 'Action',
+        title: '\u0414\u0435\u0439\u0441\u0442\u0432\u0438\u0435',
         icon: CirclePlus,
         color: 'var(--flow-node-text-secondary)',
         bgColor: 'var(--surface-muted)',
     },
     {
-        type: 'condition',
-        group: 'logic',
-        title: 'Condition',
-        icon: Diamond,
-        color: '#3B82F6',
-        bgColor: 'rgba(59, 130, 246, 0.1)',
-        hasSettings: false,
-        canAddBranch: true,
-        canCollapse: true,
-    },
-    {
-        type: 'loop',
-        group: 'logic',
-        title: 'Loop',
-        icon: ArrowRotateRight,
-        color: 'var(--flow-node-text-secondary)',
-        bgColor: 'var(--surface-muted)',
-        canCollapse: true,
-    },
-    {
-        type: 'group',
-        group: 'utility',
-        title: 'Group',
-        icon: LayoutList,
-        color: 'var(--flow-node-text-secondary)',
-        bgColor: 'var(--surface-muted)',
-        bgColor: 'var(--surface-muted)',
-    },
-    // Internal: Condition Value Badge (Needs definition for fallback, though effectively handled by parent)
-    {
         type: 'condition-value',
         group: 'logic',
-        title: 'Branch Value',
+        title: '\u0417\u043d\u0430\u0447\u0435\u043d\u0438\u0435 \u0443\u0441\u043b\u043e\u0432\u0438\u044f',
         icon: Diamond,
         color: '#3B82F6',
         bgColor: 'var(--surface-muted)',
-    },
-    // Virtual: Branch Configuration (Opened via settings)
-    {
-        type: 'branch-config',
-        group: 'logic',
-        title: 'Настройка ветки',
-        icon: Diamond, // Or GitFork?
-        color: '#F59E0B',
-        bgColor: 'var(--surface-muted)',
-        hasSettings: true,
-        settings: {
-            schema: {
-                fields: [
-                    // We can add specific branch settings here later (e.g. valid values)
-                    // Title is handled by header. 
-                    { key: 'description', type: 'string', label: 'Примечание', placeholder: 'Описание логики ветки...' }
-                ]
-            }
-        }
     }
 ];
+
 
 // Initialize Registry
 DEFAULTS.forEach(def => registry.register(def));

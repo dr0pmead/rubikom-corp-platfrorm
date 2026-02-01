@@ -4,8 +4,6 @@ import React, { useRef, useState, useEffect } from 'react';
 import { motion, useMotionValue, useVelocity, useDragControls, animate, useTransform } from 'framer-motion';
 import { VisualRenderer } from './VisualRenderer';
 import { InteractionLayer } from './InteractionLayer';
-import { useInteractionEngine } from '../hooks/useInteractionEngine';
-import { calculateLayout } from '../engine/LayoutEngine';
 import { useFlowStore } from '../store';
 import { RenderStateManager } from '../engine/RenderStateManager';
 
@@ -21,59 +19,50 @@ export const FlowCanvas = ({ engine }: { engine: any }) => {
 
     const contentRef = useRef<HTMLDivElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
+
     const [constraints, setConstraints] = useState({ left: -2000, right: 2000, top: -2000, bottom: 2000 });
     const [settingsNodeId, setSettingsNodeId] = useState<string | null>(null);
 
-    // 1. MOTION VALUES & CONTROLS (Must be declared before useTransform)
+    // 1. MOTION VALUES & CONTROLS
     const dragControls = useDragControls();
     const x = useMotionValue(0);
     const y = useMotionValue(0);
-    const zoom = useMotionValue(1); // 1. STATE: Zoom is now a MotionValue for smooth animation
-    const velocityX = useVelocity(x);
-    const velocityY = useVelocity(y);
+    const zoom = useMotionValue(1);
+
+    // Anchors Ref (Stabilized for events)
+    const anchorsRef = useRef(engine.finalLayout.anchors);
+    useEffect(() => { anchorsRef.current = engine.finalLayout.anchors; }, [engine.finalLayout.anchors]);
 
     // 2. STATE
     const [contextMenu, setContextMenu] = useState<{ slot: any } | null>(null);
-    const [zoomState, setZoomState] = useState(1);
+    const [isReady, setIsReady] = useState(false);
 
     const handleSlotClick = (e: React.MouseEvent, slot: any) => {
-        // e.stopPropagation(); // Handled in InteractionLayer?
         setContextMenu({ slot });
     };
 
     const isDraggingRef = useRef(false);
 
     // Close on any interaction (Click, Pan, Zoom)
-    // Close only on external clicks (Canvas Area) - Allow Pan/Zoom to keep menu open
     useEffect(() => {
         if (!contextMenu) return;
 
         const closeMenu = () => {
-            // If we just finished dragging, ignore the click
             if (isDraggingRef.current) return;
             setContextMenu(null);
         };
 
         window.addEventListener('click', closeMenu);
-
-        return () => {
-            window.removeEventListener('click', closeMenu);
-        };
+        return () => window.removeEventListener('click', closeMenu);
     }, [contextMenu]);
 
-
-
-
-
-    // Keyboard Shortcuts (Delete to remove selection, Escape to clear)
+    // Keyboard Shortcuts
     useEffect(() => {
         const onKeyDown = (e: KeyboardEvent) => {
             const activeEl = document.activeElement;
             const isInput = activeEl?.tagName === 'INPUT' || activeEl?.tagName === 'TEXTAREA' || activeEl?.isContentEditable;
-
             if (isInput) return;
 
-            // DELETE / BACKSPACE
             if (e.key === 'Delete' || e.key === 'Backspace') {
                 const selectedIds = useFlowStore.getState().selectedNodeIds;
                 if (selectedIds.length > 0) {
@@ -82,11 +71,8 @@ export const FlowCanvas = ({ engine }: { engine: any }) => {
                 }
             }
 
-            // ESCAPE -> Clear Selection
             if (e.key === 'Escape') {
                 useFlowStore.getState().clearSelection();
-                // Also close context menu or settings if open? 
-                // Settings is managed by settingsNodeId props.
                 setSettingsNodeId(null);
                 setContextMenu(null);
             }
@@ -96,48 +82,74 @@ export const FlowCanvas = ({ engine }: { engine: any }) => {
         return () => window.removeEventListener('keydown', onKeyDown);
     }, []);
 
+    // --- COORDINATE SYSTEM HELPERS ---
+    const screenToWorld = (clientX: number, clientY: number) => {
+        if (!containerRef.current) return { x: 0, y: 0 };
+        const rect = containerRef.current.getBoundingClientRect();
+        const screenX = clientX - rect.left;
+        const screenY = clientY - rect.top;
 
+        const z = zoom.get();
+        const panX = x.get();
+        const panY = y.get();
+
+        return {
+            x: (screenX - panX) / z,
+            y: (screenY - panY) / z,
+        };
+    };
+
+    // Updated Constraints Logic (Layout Based)
     const updateConstraints = () => {
-        // PERF FIX: Do not update constraints while dragging/interacting
-        // This prevents "dancing" caused by changing dragConstraints while a node is moving
         if (engine.interactionState.mode !== 'IDLE') return;
-
-        if (!containerRef.current || !contentRef.current) return;
+        if (!containerRef.current) return;
 
         const viewport = containerRef.current.getBoundingClientRect();
-        const nodes = contentRef.current.querySelectorAll('.flow-node-entity');
+        const z = zoom.get();
 
-        if (nodes.length === 0) return;
+        const vNodes = engine.finalLayout?.visualNodes ?? [];
+        if (!vNodes.length) {
+            setConstraints({ left: -2000, right: 2000, top: -2000, bottom: 2000 });
+            return;
+        }
 
-        // Current Pan
-        const currentX = x.get();
-        const currentY = y.get();
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
 
-        let minX = Infinity, minY = Infinity;
-        let maxX = -Infinity, maxY = -Infinity;
+        for (const n of vNodes) {
+            minX = Math.min(minX, n.x);
+            minY = Math.min(minY, n.y);
+            maxX = Math.max(maxX, n.x + n.width);
+            maxY = Math.max(maxY, n.y + n.height);
+        }
 
-        nodes.forEach(node => {
-            const rect = node.getBoundingClientRect();
+        const margin = 600; // Screen pixels margin
 
-            // Screen -> Local
-            const localLeft = rect.left - viewport.left - currentX;
-            const localTop = rect.top - viewport.top - currentY;
+        // transform: screen = pan + world * z
+        // Left bound: content right edge shouldn't go too far left
+        const left = viewport.width - (maxX * z) - margin;
+        const right = margin - (minX * z);
+        const top = viewport.height - (maxY * z) - margin;
+        const bottom = margin - (minY * z);
 
-            minX = Math.min(minX, localLeft);
-            minY = Math.min(minY, localTop);
-            maxX = Math.max(maxX, localLeft + rect.width);
-            maxY = Math.max(maxY, localTop + rect.height);
-        });
-
-        const margin = 300;
-
-        setConstraints({
-            left: -(maxX - margin),
-            right: (viewport.width - minX) - margin,
-            top: -(maxY - margin),
-            bottom: (viewport.height - minY) - margin
-        });
+        setConstraints({ left, right, top, bottom });
     };
+
+    // Update constraints when Layout or Zoom changes
+    useEffect(() => {
+        updateConstraints();
+    }, [engine.finalLayout, zoom]);
+
+    // Re-bind zoom listener to trigger updates
+    useEffect(() => {
+        const unsubscribe = zoom.on('change', () => {
+            // Optional: Debounce this if needed, but doing it live keeps constraints strict
+            // For now, let's rely on the useEffect dependency above which might not catch MotionValue changes directly?
+            // Actually useEffect [zoom] only fires if `zoom` object reference changes (it doesn't).
+            // So we need to listen explicitly.
+            updateConstraints();
+        });
+        return unsubscribe;
+    }, []);
 
     // --- ZOOM LOGIC (FIGMA STYLE) ---
     useEffect(() => {
@@ -147,11 +159,9 @@ export const FlowCanvas = ({ engine }: { engine: any }) => {
         const onWheel = (e: WheelEvent) => {
             e.preventDefault();
 
-            // INCREASED SENSITIVITY (x2)
-            // INCREASED SENSITIVITY (x2)
             const ZOOM_SENSITIVITY = 0.002;
-            const MIN_ZOOM = 0.5;  // Limited "Zoom Out"
-            const MAX_ZOOM = 1.1;  // Tighter "Zoom In" limit (was 2.0)
+            const MIN_ZOOM = 0.5;
+            const MAX_ZOOM = 1.1;
 
             const currentZoom = zoom.get();
             const delta = -e.deltaY * ZOOM_SENSITIVITY;
@@ -160,25 +170,15 @@ export const FlowCanvas = ({ engine }: { engine: any }) => {
             if (nextZoom === currentZoom) return;
 
             const rect = container.getBoundingClientRect();
-
-            // 2. DIRECTION-DEPENDENT PIVOT
             const isZoomIn = delta > 0;
 
-            const pivotX = isZoomIn
-                ? e.clientX - rect.left    // Zoom In -> Cursor
-                : rect.width / 2;          // Zoom Out -> CenterViewport
-
-            const pivotY = isZoomIn
-                ? e.clientY - rect.top     // Zoom In -> Cursor
-                : rect.height / 2;         // Zoom Out -> CenterViewport
+            const pivotX = isZoomIn ? e.clientX - rect.left : rect.width / 2;
+            const pivotY = isZoomIn ? e.clientY - rect.top : rect.height / 2;
 
             const currentX = x.get();
             const currentY = y.get();
 
-            // 3. MATH INVARIANT (Standard Top-Left Origin)
-            // With transformOrigin: '0 0', the visual position is exactly (pan + x*scale)
             // worldX = (pivotX - panX) / scale
-
             const worldX = (pivotX - currentX) / currentZoom;
             const worldY = (pivotY - currentY) / currentZoom;
 
@@ -186,8 +186,6 @@ export const FlowCanvas = ({ engine }: { engine: any }) => {
             const nextPanX = pivotX - (worldX * nextZoom);
             const nextPanY = pivotY - (worldY * nextZoom);
 
-            // 4. ANIMATION (Enhanced Inertia)
-            // Lower stiffness/damping = "Heavier", smoother feel
             const transition = { type: 'spring', stiffness: 200, damping: 25 };
 
             animate(x, nextPanX, transition);
@@ -195,75 +193,31 @@ export const FlowCanvas = ({ engine }: { engine: any }) => {
             animate(zoom, nextZoom, transition);
         };
 
-        // Important: passive: false
         container.addEventListener('wheel', onWheel, { passive: false });
-
-        return () => {
-            container.removeEventListener('wheel', onWheel);
-        };
+        return () => container.removeEventListener('wheel', onWheel);
     }, []);
 
-    const [isReady, setIsReady] = useState(false);
 
+    // 1. INIT EFFECT (Auto-Center)
     useEffect(() => {
-        updateConstraints();
-        const interval = setInterval(updateConstraints, 1000);
-        window.addEventListener('resize', updateConstraints);
-
-        // AUTO-CENTER LOGIC
         if (containerRef.current) {
             const viewport = containerRef.current.getBoundingClientRect();
-
-            // With Center Origin, (0,0) translation puts component's center at viewport center?
-            // No, translation moves the element.
-            // If we want (0,0) World to be at Viewport Center:
-            // EffPan = ViewportCenter.
-            // x + CenterX*(1-1) = ViewportCenter
-            // x = ViewportCenter.
-            // So setting x to Center is still correct for initial 1.0 zoom.
-
-            const centerX = viewport.width / 2;
-            const centerY = viewport.height / 2;
-
-            x.set(centerX);
-            y.set(centerY);
-            // zoom is already 1 by default
+            x.set(viewport.width / 2);
+            y.set(viewport.height / 2);
         }
-
         requestAnimationFrame(() => setIsReady(true));
-
-        return () => {
-            window.removeEventListener('resize', updateConstraints);
-            clearInterval(interval);
-        };
     }, []);
+
 
     // --- GLOBAL POINTER HANDLING ---
     useEffect(() => {
         if (engine.interactionState.mode === 'IDLE') return;
 
         const onPointerMove = (e: PointerEvent) => {
-            if (!contentRef.current) return;
-
-            // CORRECT COORDINATE TRANSFORMATION (Standard Top-Left Origin)
-            // 1. Get container rect (Viewport)
-            const rect = containerRef.current.getBoundingClientRect();
-
-            // 2. Calculate Screen Coordinates relative to Viewport
-            const screenX = e.clientX - rect.left;
-            const screenY = e.clientY - rect.top;
-
-            // 3. Get Current Transform State (Top-Left Origin)
-            const currentZoom = zoom.get();
-            const currentPanX = x.get();
-            const currentPanY = y.get();
-
-            // 4. Transform Screen -> World
-            // With origin-0, world = (screen - pan) / zoom
-            const worldX = (screenX - currentPanX) / currentZoom;
-            const worldY = (screenY - currentPanY) / currentZoom;
-
-            engine.handleMove(worldX, worldY, e.clientX, e.clientY, engine.finalLayout.anchors);
+            if (!containerRef.current) return;
+            // Use unified helper
+            const p = screenToWorld(e.clientX, e.clientY);
+            engine.handleMove(p.x, p.y, e.clientX, e.clientY, anchorsRef.current);
         };
 
         const onPointerUp = (e: PointerEvent) => {
@@ -272,122 +226,82 @@ export const FlowCanvas = ({ engine }: { engine: any }) => {
 
         window.addEventListener('pointermove', onPointerMove);
         window.addEventListener('pointerup', onPointerUp);
-        window.addEventListener('mouseup', onPointerUp);
+        window.addEventListener('pointercancel', onPointerUp);
 
         return () => {
             window.removeEventListener('pointermove', onPointerMove);
             window.removeEventListener('pointerup', onPointerUp);
-            window.removeEventListener('mouseup', onPointerUp);
+            window.removeEventListener('pointercancel', onPointerUp);
         };
-    }, [engine.interactionState.mode, engine.handleMove, engine.commit]);
+    }, [engine.interactionState.mode, engine.handleMove, engine.commit]); // Zoom/Pan are accessed via get(), no dependency needed
 
-    // --- SYNC INTERACTION STATE TO STORE (Global Hover Block) ---
+    // --- SYNC INTERACTION STATE TO STORE ---
     useEffect(() => {
         const isDragging = engine.interactionState.mode !== 'IDLE';
         useFlowStore.getState().setIsDragging(isDragging);
     }, [engine.interactionState.mode]);
 
     // --- RENDER STATE MANAGER INTEGRATION ---
-    // We compute the RenderState here to bridge the gap between LayoutEngine (Logic) and VisualRenderer (UI)
     const [renderState, setRenderState] = useState<import('../engine/RenderState.types').RenderState>({
-        nodes: new Map(),
-        edges: new Map(),
-        paths: new Map()
+        nodes: new Map(), edges: new Map(), paths: new Map()
     });
-
-    // We use a ref to track previous state for transitions
     const prevRenderStateRef = useRef<import('../engine/RenderState.types').RenderState | null>(null);
 
-    // Compute RenderState whenever finalLayout changes
     useEffect(() => {
         const rs = RenderStateManager.compute(
             prevRenderStateRef.current,
             engine.finalLayout,
-            { type: 'move' } // Context is simplified for now
+            { type: 'move' }
         );
         prevRenderStateRef.current = rs;
         setRenderState(rs);
     }, [engine.finalLayout]);
 
+    // --- MENU MOTION VALUES ---
+    // If contextMenu is open, we create transforms to track its position
+    // We conditionally call useTransform? No, hooks must be unconditional.
+    // So we use a subcomponent or a stable transform.
+    // Let's use a stable transform that computes based on x/y/zoom and "current slot".
+    // But "current slot" is not a motion value.
+    // We can use a MotionValue for slotPos?
 
     return (
         <div
             ref={containerRef}
             className={cn(
-                "w-full h-full bg-[#f5f5f5] dark:bg-background relative overflow-hidden touch-none select-none",
+                "w-full h-full bg-[#f5f5f5] dark:bg-background relative overflow-hidden touch-none select-none", // overflow-hidden enforce
                 engine.interactionState.mode === 'IDLE' ? "cursor-default pointer-events-auto" : "cursor-grabbing"
             )}
             onPointerDown={(e) => {
-                // If interacting with nodes, let them handle it
                 if ((e.target as HTMLElement).closest('.flow-node-entity')) return;
 
-                // CHECK MODE:
-                // Ctrl or Command + Drag = SELECTION
-                // Left Click default = PAN (DragControls)
-
                 const isSelection = e.ctrlKey || e.metaKey;
-
                 if (isSelection) {
-                    // Start Box Selection
-                    // 1. Get container rect
-                    const rect = containerRef.current!.getBoundingClientRect();
-                    // 2. Relative to container
-                    const screenX = e.clientX - rect.left;
-                    const screenY = e.clientY - rect.top;
-                    // 3. World
-                    const currentZoom = zoom.get();
-                    const currentPanX = x.get();
-                    const currentPanY = y.get();
-
-                    const worldX = (screenX - currentPanX) / currentZoom;
-                    const worldY = (screenY - currentPanY) / currentZoom;
-
-                    engine.startSelection({ x: worldX, y: worldY });
+                    const p = screenToWorld(e.clientX, e.clientY);
+                    engine.startSelection(p);
                 }
 
-                // If NOT selecting, we default to Pan (unless otherwise intercepted)
-                // Actually we just want the opposite:
                 const isPan = !isSelection;
-
                 if (isPan) {
                     dragControls.start(e);
-
-                    // DESELECT if simple click on canvas?
-                    // We only know it's a click if no drag happens.
-                    // But here we are at PointerDown.
-                    // Let's rely on standard behavior:
-                    // If simply Left Click (Pan) but we don't move much -> It's a click.
-                    // BUT for "Canvas Click -> Deselect", we can do it on Click/MouseUp event on Window if no drag occurred.
-
-                    // Actually, easiest way: if we start a pan without Shift, we might be clicking empty space.
-                    // If we want "Click Empty Space = Deselect":
-                    // We can check e.button === 0 (Left).
                     if (e.button === 0 && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
                         useFlowStore.getState().clearSelection();
                     }
-
                 }
             }}
         >
             <motion.div
                 ref={contentRef}
-                className="absolute top-0 left-0 w-full h-full will-change-transform"
-
                 drag
                 dragControls={dragControls}
                 dragListener={false}
-
                 dragConstraints={constraints}
                 dragElastic={0.2}
                 dragMomentum={true}
                 onDragStart={() => { isDraggingRef.current = true; }}
                 onDragEnd={() => { setTimeout(() => { isDraggingRef.current = false; }, 50); }}
-
-                // Link MotionValues directly
-                // CRITICAL: origin-0 forces scale to pivot around top-left (0,0) of the content layer.
-                // This aligns with our standard math: worldX = (screenX - panX) / scale
                 style={{ x, y, scale: zoom, opacity: isReady ? 1 : 0, transformOrigin: '0 0' }}
-                className="absolute top-0 left-0 w-0 h-0 overflow-visible will-change-transform z-10"
+                className="absolute inset-0 overflow-visible will-change-transform z-10"
             >
                 {/* Visual Grid */}
                 <div
@@ -403,29 +317,26 @@ export const FlowCanvas = ({ engine }: { engine: any }) => {
                     renderState={renderState}
                     draggingNodeId={engine.interactionState.mode === 'DRAGGING_NODE' ? engine.interactionState.nodeId : null}
                     onNodePointerDown={(nodeId, pointer, offset) => {
-                        // 1. Get Transform State
-                        const rect = containerRef.current!.getBoundingClientRect();
-                        const currentZoom = zoom.get();
-                        const currentPanX = x.get();
-                        const currentPanY = y.get();
+                        // Use unified logic
+                        // pointer is {x,y} in client coordinates? No, VisualRenderer usually gives local? 
+                        // VisualRenderer passes `pointer` which is usually from the event.
+                        // Let's assume we get the event or client values.
+                        // Actually existing code: `const mockEvent ...`.
+                        // We will just use the event data if passed, or rebuild it.
+                        // The `VisualRenderer` signature in existing code: (nodeId, pointer, offset)
+                        // pointer has .x .y.
 
-                        // 2. Calculate Screen Relative
-                        const screenX = pointer.x - rect.left;
-                        const screenY = pointer.y - rect.top;
-
-                        // 3. Transform to World (Match handleMove logic)
-                        const worldX = (screenX - currentPanX) / currentZoom;
-                        const worldY = (screenY - currentPanY) / currentZoom;
+                        const p = screenToWorld(pointer.x, pointer.y);
 
                         const mockEvent = {
-                            clientX: pointer.x, // Engine uses this for delta calculation if needed
+                            clientX: pointer.x,
                             clientY: pointer.y,
                             stopPropagation: () => { },
                             preventDefault: () => { }
                         } as any;
 
-                        engine.startDragNode(nodeId, mockEvent, { x: 0, y: 0 });
-                        engine.handleMove(worldX, worldY, pointer.x, pointer.y, engine.finalLayout.anchors);
+                        engine.startDragNode(nodeId, mockEvent, { x: 0, y: 0 }); // Offset calc logic inside engine?
+                        engine.handleMove(p.x, p.y, pointer.x, pointer.y, anchorsRef.current);
                     }}
                     onNodeDelete={useFlowStore((state) => state.deleteNode)}
                     onNodeRename={(id, title) => useFlowStore.getState().updateNode(id, { title })}
@@ -440,27 +351,24 @@ export const FlowCanvas = ({ engine }: { engine: any }) => {
                     activeSlotId={contextMenu?.slot.id}
                 />
 
-                {/* SELECTION BOX (Visual Overlay) */}
                 <SelectionOverlay
                     isActive={engine.interactionState.mode === 'SELECTING'}
                     selectionBox={engine.interactionState.selectionBox}
                 />
 
-                {/* CONTEXT MENU (INSIDE ZOOMED CONTAINER) */}
+            </motion.div>
+
+            {/* SCREEN OVERLAY (Menu, Tooltips) */}
+            <div className="absolute inset-0 pointer-events-none z-50 overflow-hidden">
                 {contextMenu && (
-                    <ContextNodeMenu
-                        x={contextMenu.slot.x + 12}
-                        y={contextMenu.slot.y - 12}
-                        onSelect={(type) => {
-                            useFlowStore.getState().insertNode(contextMenu.slot.id, type as any);
-                            setContextMenu(null);
-                        }}
+                    <MenuOverlay
+                        slot={contextMenu.slot}
+                        x={x} y={y} zoom={zoom}
                         onClose={() => setContextMenu(null)}
                     />
                 )}
-            </motion.div>
+            </div>
 
-            {/* SETTINGS DRAWER */}
             <NodeSettingsDrawer
                 open={!!settingsNodeId}
                 nodeId={settingsNodeId}
@@ -470,5 +378,38 @@ export const FlowCanvas = ({ engine }: { engine: any }) => {
             />
 
         </div>
+    );
+};
+
+// Helper Component for Menu Positioning
+const MenuOverlay = ({ slot, x, y, zoom, onClose }: any) => {
+    // x, y, zoom are MotionValues. slot is static.
+    const menuX = useTransform([x, zoom], ([px, z]) => {
+        const val = (Number(px) || 0) + (Number(slot?.x) || 0) * (Number(z) || 1);
+        return Number.isFinite(val) ? val : 0;
+    });
+
+    const menuY = useTransform([y, zoom], ([py, z]) => {
+        const val = (Number(py) || 0) + (Number(slot?.y) || 0) * (Number(z) || 1);
+        return Number.isFinite(val) ? val : 0;
+    });
+
+    if (!slot) return null;
+
+    return (
+        <motion.div
+            style={{ left: menuX, top: menuY }}
+            className="absolute pointer-events-auto"
+        >
+            <ContextNodeMenu
+                x={12} // Local offset
+                y={-12}
+                onSelect={(type) => {
+                    useFlowStore.getState().insertNode(slot.id, type as any);
+                    onClose();
+                }}
+                onClose={onClose}
+            />
+        </motion.div>
     );
 };

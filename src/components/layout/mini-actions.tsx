@@ -1,27 +1,32 @@
-"use client";
+﻿"use client";
 
-import { Icon } from '@gravity-ui/uikit';
-import { Plus, Bell, Gear, ChartColumn } from '@gravity-ui/icons';
+import { Icon } from "@gravity-ui/uikit";
 
-export function GeneralMiniActions() {
-    const actions = [
-        { icon: Plus, label: 'Добавить' },
-        { icon: Bell, label: 'Уведомления' },
-        { icon: ChartColumn, label: 'Аналитика' },
-        { icon: Gear, label: 'Настройки' },
-    ];
+export interface MiniAction {
+  id: string;
+  icon: any;
+  label: string;
+  onClick?: () => void;
+}
 
-    return (
-        <div className="flex flex-col items-center gap-1.5 p-2">
-            {actions.map((action, index) => (
-                <button
-                    key={index}
-                    className="w-10 h-10 rounded-lg bg-background hover:bg-surface-hover flex items-center justify-center transition-colors"
-                    title={action.label}
-                >
-                    <Icon data={action.icon} size={16} className="text-foreground" />
-                </button>
-            ))}
-        </div>
-    );
+interface GeneralMiniActionsProps {
+  actions: MiniAction[];
+}
+
+export function GeneralMiniActions({ actions }: GeneralMiniActionsProps) {
+  return (
+    <div className="flex flex-col items-center gap-2 p-2">
+      {actions.map((action) => (
+        <button
+          key={action.id}
+          type="button"
+          onClick={action.onClick}
+          className="h-9 w-9 rounded-[12px] bg-surface text-foreground/70 hover:bg-surface-hover transition-colors"
+          title={action.label}
+        >
+          <Icon data={action.icon} size={16} className="text-foreground/70" />
+        </button>
+      ))}
+    </div>
+  );
 }

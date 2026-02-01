@@ -1,7 +1,10 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { Button, Icon, Select, TextInput, Text } from "@gravity-ui/uikit";
+import { Icon, TextInput, Text } from "@gravity-ui/uikit";
+import { Select } from "@/components/rplus-ui/Select";
+import { Button } from "@/components/rplus-ui/Button";
+import { Input } from "@/components/rplus-ui/Input";
 import { ArrowRotateRight, Magnifier, Plus, Gear } from "@gravity-ui/icons";
 import { motion, AnimatePresence } from "framer-motion";
 import type { UserListItem } from "./components/UsersTable/types";
@@ -54,18 +57,38 @@ export default function UsersPage() {
       <div className="h-full grid grid-cols-12 grid-rows-[auto_1fr] gap-6 max-w-[1920px] mx-auto">
 
         {/* Header & Controls Area */}
-        <div className="col-span-12 flex flex-col gap-6 md:flex-row md:items-end justify-between">
-          <motion.div
-            initial={{ opacity: 0, x: -10 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.4 }}
-            className="space-y-1"
-          >
-            <h1 className="text-3xl font-bold text-foreground tracking-tight">Пользователи</h1>
-            <p className="text-sm text-muted-foreground max-w-[480px]">
-              Управление учетными записями и доступами сотрудников.
-            </p>
-          </motion.div>
+        <div className="col-span-12 flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="flex items-center gap-6">
+            <motion.div
+              initial={{ opacity: 0, x: -10 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.4 }}
+              className="space-y-1"
+            >
+              <h1 className="text-3xl font-bold text-foreground tracking-tight">Пользователи</h1>
+              <p className="text-sm text-muted-foreground max-w-[480px]">
+                Управление учетными записями и доступами сотрудников.
+              </p>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, x: -10 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.4, delay: 0.1 }}
+              className="w-[320px]"
+            >
+              <Input
+                placeholder="Поиск..."
+                clearable
+                size="l"
+                view="normal"
+                value={query}
+                onUpdate={setQuery}
+                leadingIcon={Magnifier}
+                className="w-full"
+              />
+            </motion.div>
+          </div>
 
           <motion.div
             initial={{ opacity: 0, x: 10 }}
@@ -73,25 +96,11 @@ export default function UsersPage() {
             transition={{ duration: 0.4, delay: 0.1 }}
             className="flex items-center gap-3"
           >
-            <div className="w-[280px]">
-              <TextInput
-                placeholder="Поиск..."
-                hasClear
-                size="l"
-                view="normal"
-                value={query}
-                onUpdate={setQuery}
-                startContent={<Icon data={Magnifier} className="text-muted-foreground/50 ml-2" />}
-                className="w-full"
-              />
-            </div>
-
             <Select
-              value={statusFilter}
-              onUpdate={setStatusFilter}
+              value={statusFilter[0]}
+              onChange={(val) => setStatusFilter([val])}
               size="l"
-              view="normal"
-              options={[{ value: "all", content: "Все" }, { value: "active", content: "Активные" }, { value: "blocked", content: "Заблокированные" }]}
+              options={[{ value: "all", label: "Все" }, { value: "active", label: "Активные" }, { value: "blocked", label: "Заблокированные" }]}
               className="w-[160px]"
             />
 

@@ -1,5 +1,4 @@
 import { FlowNode } from './LayoutEngine.types';
-import { v4 as uuidv4 } from 'uuid';
 
 // --- GRAPH MODEL ---
 // This is the semantic graph, distinct from pure DSL and Layout
@@ -25,8 +24,8 @@ export const buildGraph = (
     });
 
     // 2. SYSTEM START
-    const systemStartId = 'system-start';
-    const systemEndId = 'system-end'; // Defined once, used once (ideally)
+    const systemStartId = '__sys_start__';
+    const systemEndId = '__sys_end__'; // Defined once, used once (ideally)
 
     const hasRoot = dslRootId && graphNodes[dslRootId];
 

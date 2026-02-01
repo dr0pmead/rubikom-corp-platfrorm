@@ -2,7 +2,8 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 // Strict Gravity UI imports
-import { TextInput, Select, Button, Icon, Text } from "@gravity-ui/uikit";
+import { TextInput, Select, Icon, Text } from "@gravity-ui/uikit";
+import { Button } from "@/components/rplus-ui/Button";
 import { Label } from "@/components/ui/label"; // Keep Label for now as it's a simple text wrapper, or move to Gravity Text
 import { ArrowRotateRight, ArrowUpFromLine, File as FileIcon, TrashBin, Person, Briefcase, LayoutList, FileText, Check, Xmark } from "@gravity-ui/icons";
 import { UploadCloud } from "lucide-react";
@@ -471,60 +472,60 @@ export function CreateUserDialog({
                         <div className="flex items-center gap-4">
                           <div className="flex-none w-10 h-10 rounded bg-indigo-50 text-indigo-600 flex items-center justify-center">
                             <Icon data={FileIcon} size={20} />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="text-sm font-medium truncate mb-1">{doc.file.name}</div>
+                            <Select
+                              size="m"
+                              view="normal"
+                              value={[doc.type]}
+                              onUpdate={v => setStagedDocs(d => d.map(x => x.id === doc.id ? { ...x, type: v[0] } : x))}
+                              options={documentTypeOptions}
+                              className="w-48"
+                            />
+                          </div>
+                          <Button view="flat" size="m" onClick={() => setStagedDocs(d => d.filter(x => x.id !== doc.id))} title="Удалить">
+                            <Icon data={TrashBin} size={18} />
+                          </Button>
                         </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="text-sm font-medium truncate mb-1">{doc.file.name}</div>
-                          <Select
+                        <div className="grid grid-cols-2 gap-2">
+                          <TextInput
                             size="m"
-                            view="normal"
-                            value={[doc.type]}
-                            onUpdate={v => setStagedDocs(d => d.map(x => x.id === doc.id ? { ...x, type: v[0] } : x))}
-                            options={documentTypeOptions}
-                            className="w-48"
+                            label="Номер документа *"
+                            placeholder="Напр. 123456"
+                            value={doc.number}
+                            onUpdate={value => setStagedDocs(d => d.map(x => x.id === doc.id ? { ...x, number: value } : x))}
+                          />
+                          <TextInput
+                            size="m"
+                            label="Серия"
+                            placeholder="Напр. AB"
+                            value={doc.series}
+                            onUpdate={value => setStagedDocs(d => d.map(x => x.id === doc.id ? { ...x, series: value } : x))}
+                          />
+                          <TextInput
+                            size="m"
+                            type="date"
+                            label="Дата выдачи"
+                            value={doc.issueDate}
+                            onUpdate={value => setStagedDocs(d => d.map(x => x.id === doc.id ? { ...x, issueDate: value } : x))}
+                          />
+                          <TextInput
+                            size="m"
+                            type="date"
+                            label="Срок действия"
+                            value={doc.expiryDate}
+                            onUpdate={value => setStagedDocs(d => d.map(x => x.id === doc.id ? { ...x, expiryDate: value } : x))}
+                          />
+                          <TextInput
+                            size="m"
+                            label="Кем выдан"
+                            placeholder="Напр. МВД РК"
+                            className="col-span-2"
+                            value={doc.issuedBy}
+                            onUpdate={value => setStagedDocs(d => d.map(x => x.id === doc.id ? { ...x, issuedBy: value } : x))}
                           />
                         </div>
-                        <Button view="flat" size="m" onClick={() => setStagedDocs(d => d.filter(x => x.id !== doc.id))} title="Удалить">
-                          <Icon data={TrashBin} size={18} />
-                        </Button>
-                      </div>
-                      <div className="grid grid-cols-2 gap-2">
-                        <TextInput
-                          size="m"
-                          label="Номер документа *"
-                          placeholder="Напр. 123456"
-                          value={doc.number}
-                          onUpdate={value => setStagedDocs(d => d.map(x => x.id === doc.id ? { ...x, number: value } : x))}
-                        />
-                        <TextInput
-                          size="m"
-                          label="Серия"
-                          placeholder="Напр. AB"
-                          value={doc.series}
-                          onUpdate={value => setStagedDocs(d => d.map(x => x.id === doc.id ? { ...x, series: value } : x))}
-                        />
-                        <TextInput
-                          size="m"
-                          type="date"
-                          label="Дата выдачи"
-                          value={doc.issueDate}
-                          onUpdate={value => setStagedDocs(d => d.map(x => x.id === doc.id ? { ...x, issueDate: value } : x))}
-                        />
-                        <TextInput
-                          size="m"
-                          type="date"
-                          label="Срок действия"
-                          value={doc.expiryDate}
-                          onUpdate={value => setStagedDocs(d => d.map(x => x.id === doc.id ? { ...x, expiryDate: value } : x))}
-                        />
-                        <TextInput
-                          size="m"
-                          label="Кем выдан"
-                          placeholder="Напр. МВД РК"
-                          className="col-span-2"
-                          value={doc.issuedBy}
-                          onUpdate={value => setStagedDocs(d => d.map(x => x.id === doc.id ? { ...x, issuedBy: value } : x))}
-                        />
-                      </div>
                       </div>
                     ))
                   )}

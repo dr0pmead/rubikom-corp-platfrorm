@@ -1,9 +1,12 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { Icon } from '@gravity-ui/uikit';
 import { ChevronDown, ChevronUp } from '@gravity-ui/icons';
+import { AnimatePresence, motion } from 'framer-motion';
+import gsap from 'gsap';
 import { CustomTooltip } from '@/components/ui/custom-tooltip';
 
 interface MenuItem {
@@ -21,10 +24,13 @@ interface MenuGroupProps {
     isExpanded: boolean;
     isCollapsed: boolean;
     onToggle: () => void;
+    onHoverOpen?: () => void;
+    onHoverClose?: () => void;
 }
 
-export function MenuGroup({ id, title, icon, items, isExpanded, isCollapsed, onToggle }: MenuGroupProps) {
+export function MenuGroup({ id, title, icon, items, isExpanded, isCollapsed, onToggle, onHoverOpen, onHoverClose }: MenuGroupProps) {
     const pathname = usePathname();
+    const listRef = useRef<HTMLDivElement>(null);
 
     // Check if any item in the group is active
     const hasActiveItem = items.some(item =>
@@ -34,11 +40,27 @@ export function MenuGroup({ id, title, icon, items, isExpanded, isCollapsed, onT
     // Group header should be highlighted ONLY if closed and contains active item
     const shouldHighlightHeader = !isExpanded && hasActiveItem;
 
+    useEffect(() => {
+        if (!isExpanded || !listRef.current) return;
+        const targets = Array.from(listRef.current.children);
+        if (targets.length === 0) return;
+
+        gsap.fromTo(
+            targets,
+            { opacity: 0, y: 6 },
+            { opacity: 1, y: 0, duration: 0.2, ease: 'power2.out', stagger: 0.03 }
+        );
+    }, [isExpanded]);
+
     return (
-        <div className={`
-            rounded-[12px] transition-all duration-200
-            ${isExpanded ? 'bg-background/50' : ''}
-        `}>
+        <div
+            className={`
+                relative rounded-[12px] transition-all duration-200
+                ${isExpanded ? 'bg-background/50' : ''}
+            `}
+            onMouseEnter={onHoverOpen}
+            onMouseLeave={onHoverClose}
+        >
             {/* Group Header - Clickable */}
             <CustomTooltip content={title} placement="right" disabled={!isCollapsed}>
                 <button
@@ -73,16 +95,17 @@ export function MenuGroup({ id, title, icon, items, isExpanded, isCollapsed, onT
             </CustomTooltip>
 
             {/* Group Items - Collapsible */}
-            
+            <AnimatePresence initial={false}>
                 {isExpanded && (
-                    <div
-                        initial={{ height: 0, opacity: 0 }}
-                        animate={{ height: 'auto', opacity: 1 }}
-                        exit={{ height: 0, opacity: 0 }}
-                        transition={{ duration: 0.2 }}
+                    <motion.div
+                        key={`${id}-items`}
+                        initial={{ height: 0 }}
+                        animate={{ height: 'auto' }}
+                        exit={{ height: 0 }}
+                        transition={{ duration: 0.22, ease: 'easeOut' }}
                         className="overflow-hidden"
                     >
-                        <div>
+                        <div ref={listRef}>
                             {items.map((item) => {
                                 const isActive = pathname === item.href || pathname.startsWith(item.href + '/');
                                 return (
@@ -101,7 +124,11 @@ export function MenuGroup({ id, title, icon, items, isExpanded, isCollapsed, onT
                                                 style={{ zIndex: isActive ? 10 : 2 }}
                                             >
                                                 <div className="flex-shrink-0 w-5 h-5 flex items-center justify-center ml-0.5">
-                                                    <Icon data={item.icon} size={20} />
+                                                    {item.icon ? (
+                                                        <Icon data={item.icon} size={20} />
+                                                    ) : (
+                                                        <div className="h-2 w-2 rounded-full bg-foreground/40" />
+                                                    )}
                                                 </div>
                                                 {!isCollapsed && (
                                                     <span className="text-[14px] font-medium whitespace-nowrap flex-1 sidebar-label">
@@ -114,9 +141,11 @@ export function MenuGroup({ id, title, icon, items, isExpanded, isCollapsed, onT
                                 );
                             })}
                         </div>
-                    </div>
+                    </motion.div>
                 )}
-            
+            </AnimatePresence>
+
+            {isExpanded && isCollapsed && null}
         </div>
     );
 }

@@ -1,4 +1,5 @@
-import { Button, TextInput } from '@gravity-ui/uikit';
+import { TextInput } from '@gravity-ui/uikit';
+import { Button } from "@/components/rplus-ui/Button";
 import { Check, CircleX, Loader2 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { RobotCheck } from "@/components/ui/robot-check";

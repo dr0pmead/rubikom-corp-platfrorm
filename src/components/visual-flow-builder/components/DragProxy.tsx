@@ -3,12 +3,14 @@ import { motion } from 'framer-motion';
 import { useFlowStore } from '../store';
 import { InteractionState } from '../engine/InteractionEngine.types';
 import { NodeCard } from './NodeCard';
+import { useNodeCatalog } from '../store/catalog';
 
 interface DragProxyProps {
     interactionState: InteractionState;
 }
 
 export const DragProxy = ({ interactionState }: DragProxyProps) => {
+    const definitions = useNodeCatalog(s => s.definitions);
 
     // 1. Get Node Data
     const nodeFromStore = useFlowStore(s =>
@@ -21,13 +23,15 @@ export const DragProxy = ({ interactionState }: DragProxyProps) => {
     let content: React.ReactNode = null;
 
     if (interactionState.mode === 'DRAGGING_NODE' && nodeFromStore) {
+        const definition = definitions[nodeFromStore.type];
         content = (
             <div className="shadow-2xl rounded-xl">
-                <NodeCard node={nodeFromStore} isOverlay={true} />
+                <NodeCard node={nodeFromStore} isOverlay={true} definition={definition} />
             </div>
         );
     }
     else if (interactionState.mode === 'DRAGGING_PALETTE' && interactionState.draggedNodeType) {
+        const definition = definitions[interactionState.draggedNodeType];
         const mockNode = {
             id: 'palette-ghost',
             type: interactionState.draggedNodeType,
@@ -35,7 +39,7 @@ export const DragProxy = ({ interactionState }: DragProxyProps) => {
         };
         content = (
             <div className="shadow-2xl rounded-xl">
-                <NodeCard node={mockNode} isOverlay={true} />
+                <NodeCard node={mockNode} isOverlay={true} definition={definition} />
             </div>
         );
     }
@@ -52,6 +56,7 @@ export const DragProxy = ({ interactionState }: DragProxyProps) => {
                 {stackIds.map((id, index) => {
                     const node = useFlowStore.getState().nodes[id];
                     if (!node) return null;
+                    const definition = definitions[node.type];
 
                     // Stack Logic
                     const stackIndex = stackIds.length - 1 - index; // 0 is top
@@ -89,7 +94,7 @@ export const DragProxy = ({ interactionState }: DragProxyProps) => {
                                 transformOrigin: 'bottom center'
                             }}
                         >
-                            <NodeCard node={node} isOverlay={true} />
+                            <NodeCard node={node} isOverlay={true} definition={definition} />
                         </motion.div>
                     );
                 })}

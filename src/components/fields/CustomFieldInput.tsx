@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React from "react";
 import { Button, Select, TextInput } from "@gravity-ui/uikit";
@@ -28,6 +28,24 @@ const PLACEHOLDER_BY_KEY: Record<string, string> = {
   workEmail: "work@company.com",
   workPhone: "+7 (___) ___-__-__",
 };
+
+function formatPhoneInput(raw: string): string {
+  const digitsRaw = raw.replace(/\D/g, "");
+  if (digitsRaw.length === 0) {
+    return raw.includes("(") ? "+7 (" : "+7";
+  }
+
+  let digits = digitsRaw;
+  if (digits.startsWith("7")) digits = digits.substring(1);
+  if (digits.startsWith("8")) digits = digits.substring(1);
+  digits = digits.substring(0, 10);
+
+  let res = "+7 (" + digits.substring(0, 3);
+  if (digits.length > 3) res += ") " + digits.substring(3, 6);
+  if (digits.length > 6) res += "-" + digits.substring(6, 8);
+  if (digits.length > 8) res += "-" + digits.substring(8, 10);
+  return res;
+}
 
 export function CustomFieldInput({
   userId,
@@ -106,7 +124,19 @@ export function CustomFieldInput({
   return (
     <TextInput
       value={value == null ? "" : String(value)}
-      onUpdate={(v) => onChange(v)}
+      onUpdate={(v) => {
+        if (field.key === "workPhone" || field.key === "phone") {
+          onChange(formatPhoneInput(v));
+          return;
+        }
+        onChange(v);
+      }}
+      onFocus={() => {
+        if (field.key === "workPhone" || field.key === "phone") {
+          const current = value == null ? "" : String(value);
+          if (!current) onChange("+7 (");
+        }
+      }}
       placeholder={placeholder}
       size="l"
       view="normal"
@@ -141,5 +171,3 @@ function parseOptions(field: HrCustomFieldDefinition) {
   }
   return [];
 }
-
-

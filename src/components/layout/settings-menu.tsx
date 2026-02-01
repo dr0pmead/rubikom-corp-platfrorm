@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from 'react';
+import { useRouter } from "next/navigation";
 import { Icon } from '@gravity-ui/uikit';
 import { CustomTooltip } from '@/components/ui/custom-tooltip';
 import {
@@ -63,6 +64,16 @@ const MENU_ITEMS: SettingsMenuItem[][] = [
 export function SettingsMenu({ isCollapsed }: SettingsMenuProps) {
     const [isOpen, setIsOpen] = useState(false);
     const menuRef = useRef<HTMLDivElement>(null);
+    const router = useRouter();
+
+    const menuItems = MENU_ITEMS.map((group, groupIndex) =>
+        group.map((item, itemIndex) => {
+            if (groupIndex === 0 && itemIndex === 0) {
+                return { ...item, onClick: () => router.push("/settings") };
+            }
+            return item;
+        })
+    );
 
     // Close menu when clicking outside
     useEffect(() => {
@@ -118,7 +129,7 @@ export function SettingsMenu({ isCollapsed }: SettingsMenuProps) {
                         }}
                     >
                         <div className="py-1.5">
-                            {MENU_ITEMS.map((group, groupIndex) => (
+                            {menuItems.map((group, groupIndex) => (
                                 <div key={groupIndex}>
                                     {group.map((item, itemIndex) => (
                                         <button

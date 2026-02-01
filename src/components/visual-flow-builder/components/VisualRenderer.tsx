@@ -7,6 +7,7 @@ import { NodeCard } from './NodeCard'; // We use NodeCard directly, bypassing re
 import { FlowNode } from '../types';
 import { cn } from '@/lib/utils';
 import { useFlowStore } from '../store';
+import { useNodeCatalog } from '../store/catalog';
 
 // --- TYPES ---
 
@@ -94,6 +95,7 @@ const VisualNodeComponent = memo((props: {
 }) => {
     const { nodeState, onNodePointerDown, onOpenSettings } = props;
     const isSelected = useIsSelected(nodeState.id); // Valid hook usage since VisualNodeComponent is a component
+    const definition = useNodeCatalog(s => s.definitions[nodeState.type] || undefined);
 
     const flowNode: FlowNode = {
         id: nodeState.id,
@@ -268,6 +270,7 @@ const VisualNodeComponent = memo((props: {
                     onInlineRename={props.onInlineRename}
                     onOpenSettings={props.onOpenSettings}
                     selected={isSelected} // Pass down selection
+                    definition={definition}
                 />
             </div>
         </motion.div>

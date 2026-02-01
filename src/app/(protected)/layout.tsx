@@ -1,9 +1,9 @@
-import { redirect } from "next/navigation";
+﻿import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { requireSession } from "@/lib/auth/server";
 import { ROUTES } from "@/lib/routes";
 import { RealtimeProvider } from "@/components/providers/realtime-provider";
-import { DashboardTemplate } from "@/components/layout/dashboard-template";
+import { AppShell } from "@/components/layout/app-shell";
 import { AuthBootstrap } from "@/components/auth/AuthBootstrap";
 
 export default async function ProtectedLayout({
@@ -20,24 +20,24 @@ export default async function ProtectedLayout({
     const cookieStore = await cookies();
     const defaultCollapsed = cookieStore.get("sidebar-collapsed")?.value === "true";
 
-    let defaultExpandedGroups = ['collaborative'];
+    let defaultExpandedGroups = ["hr", "admin"];
     const expandedGroupsCookie = cookieStore.get("sidebar-expanded-groups");
     if (expandedGroupsCookie?.value) {
         try {
             defaultExpandedGroups = JSON.parse(expandedGroupsCookie.value);
-        } catch (e) {
-            // Fallback to default if parsing fails
+        } catch {
+            defaultExpandedGroups = ["hr", "admin"];
         }
     }
 
     return (
-        <DashboardTemplate
+        <AppShell
             defaultCollapsed={defaultCollapsed}
             defaultExpandedGroups={defaultExpandedGroups}
         >
             <AuthBootstrap />
             <RealtimeProvider />
             {children}
-        </DashboardTemplate>
+        </AppShell>
     );
 }

@@ -3,6 +3,8 @@ import { create } from 'zustand';
 import { FlowNode, FlowState, NodeType } from './types';
 import { applyIntent as applyIntentDomain, detachNode, insertNodeAtAnchor } from './domain/FlowDomain';
 import { InteractionIntent } from './engine/InteractionEngine.types';
+import { useNodeCatalog } from './store/catalog';
+import { NodeDefinition } from './registry';
 
 // Initial Mock Data
 // Initial Mock Data (Clean State)
@@ -10,14 +12,48 @@ const initialNodes: Record<string, FlowNode> = {
     'root': {
         id: 'root',
         type: 'start',
-        data: { title: 'Начало', status: 'success' },
+        data: { title: '\u041d\u0430\u0447\u0430\u043b\u043e', status: 'success' },
         next: 'end'
     },
     'end': {
         id: 'end',
         type: 'end',
-        data: { title: 'Конец' }
+        data: { title: '\u041a\u043e\u043d\u0435\u0446' }
     }
+};
+
+const applyNodeDefinition = (node: FlowNode, def?: NodeDefinition): FlowNode => {
+    if (!def) return node;
+
+    const data = { ...(node.data || {}) };
+    const defTitle = def.getTitle ? def.getTitle(data) : def.title;
+
+    if (!data.title || data.title === node.type) {
+        if (defTitle) data.title = defTitle;
+    }
+
+    if (!data.description && def.description) {
+        data.description = def.description;
+    }
+
+    if (!data.icon && def.icon) {
+        data.icon = def.icon;
+    }
+
+    let branches = node.branches;
+    if (branches && def.flow?.branches?.length) {
+        const labelById = new Map(def.flow.branches.map((b) => [b.id, b.label]));
+        branches = branches.map((branch) => ({
+            ...branch,
+            label: branch.label ?? labelById.get(branch.id) ?? branch.label
+        }));
+    }
+
+    return {
+        ...node,
+        data,
+        branches
+    };
 };
 
 interface VisualFlowStore extends FlowState {
@@ -65,6 +101,8 @@ interface VisualFlowStore extends FlowState {
     insertNode: (anchor: any, type: NodeType) => void;
     applyIntent: (intent: InteractionIntent) => void;
     moveNodes: (ids: string[], target: any) => void;
+    setGraph: (graph: FlowState) => void;
+    resetGraph: () => void;
 }
 
 export const useFlowStore = create<VisualFlowStore>((set, get) => ({
@@ -300,7 +338,7 @@ export const useFlowStore = create<VisualFlowStore>((set, get) => ({
                 id: groupId,
                 type: 'group',
                 data: {
-                    title: 'Блок действий',
+                    title: '\u0411\u043b\u043e\u043a \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u0439',
                     isNew: true,
                     isCollapsed: false
                 },
@@ -423,7 +461,7 @@ export const useFlowStore = create<VisualFlowStore>((set, get) => ({
             const newBranchId = crypto.randomUUID();
             const newBranch = {
                 id: newBranchId,
-                label: `Ветка ${node.branches.length + 1}`
+                label: `\u0412\u0435\u0442\u043a\u0430 ${node.branches.length + 1}`
             };
 
             const nextNode = {
@@ -521,5 +559,31 @@ export const useFlowStore = create<VisualFlowStore>((set, get) => ({
             console.log('✅ STORE: moveNodes COMPLETE', { nextRootId });
             return { nodes: nextNodes, rootId: nextRootId }; // Return updated state
         });
-    }
+    },
+
+    setGraph: (graph) => {
+        const defs = useNodeCatalog.getState().definitions;
+        const nextNodes = Object.fromEntries(
+            Object.entries(graph.nodes).map(([id, node]) => {
+                const def = defs[node.type];
+                return [id, applyNodeDefinition(node, def)];
+            })
+        );
+
+        set({
+            nodes: nextNodes,
+            rootId: graph.rootId,
+            selectedNodeIds: [],
+            isDragging: false,
+        });
+    },
+
+    resetGraph: () => {
+        set({
+            nodes: initialNodes,
+            rootId: 'root',
+            selectedNodeIds: [],
+            isDragging: false,
+        });
+    },
 }));

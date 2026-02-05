@@ -1,4 +1,4 @@
-import { apiJson } from "@/lib/api/http";
+import { apiFetch, apiJson } from "@/lib/api/http";
 
 export interface LoyaltyGraphRuleDto {
   id: string;
@@ -64,28 +64,28 @@ export async function createGraphRule(request: CreateGraphRuleRequest, signal?: 
 }
 
 export async function updateGraphRule(id: string, request: UpdateGraphRuleRequest, signal?: AbortSignal): Promise<boolean> {
-  const data = await apiJson(`/api/loyalty/graph-rules/${encodeURIComponent(id)}`, {
+  const res = await apiFetch(`/api/loyalty/graph-rules/${encodeURIComponent(id)}`, {
     method: "PUT",
     body: JSON.stringify(request),
     signal,
   });
-  return data !== null;
+  return res.ok;
 }
 
 export async function updateGraphRuleVariables(id: string, request: UpdateGraphRuleVariablesRequest, signal?: AbortSignal): Promise<boolean> {
-  const data = await apiJson(`/api/loyalty/graph-rules/${encodeURIComponent(id)}/variables`, {
+  const res = await apiFetch(`/api/loyalty/graph-rules/${encodeURIComponent(id)}/variables`, {
     method: "PUT",
     body: JSON.stringify(request),
     signal,
   });
-  return data !== null;
+  return res.ok;
 }
 
 export async function changeGraphRuleStatus(id: string, request: ChangeGraphRuleStatusRequest, signal?: AbortSignal): Promise<boolean> {
-  const data = await apiJson(`/api/loyalty/graph-rules/${encodeURIComponent(id)}/status`, {
+  const res = await apiFetch(`/api/loyalty/graph-rules/${encodeURIComponent(id)}/status`, {
     method: "POST",
     body: JSON.stringify(request),
     signal,
   });
-  return data !== null;
+  return res.ok;
 }

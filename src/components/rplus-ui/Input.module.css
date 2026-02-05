@@ -1,10 +1,30 @@
-.root :global(.g-text-input__control) {
-  background: var(--rplus-input-bg);
+.root :global(.g-text-input__control),
+.root :global(.g-text-area__control),
+.root :global(.g-text-area__content) {
+  background: var(--rplus-input-bg) !important;
   border: 0 !important;
   box-shadow: none !important;
   border-radius: 8px !important;
   font-size: 14px !important;
   font-weight: 500 !important;
+  outline: none !important;
+  transition: background-color 0.15s ease-out;
+
+  /* Override Gravity UI variables locally to be 100% sure */
+  --g-text-area-border-width: 0px !important;
+  --g-text-area-border-color: transparent !important;
+  --g-text-area-focus-border-color: transparent !important;
+  --g-text-area-hover-border-color: transparent !important;
+}
+
+.root :global(.g-text-area__control):focus-within,
+.root :global(.g-text-area__control):focus,
+.root :global(.g-text-area__control):active,
+.root :global(.g-text-area__content):focus,
+.root :global(.g-text-area__content):active {
+  box-shadow: none !important;
+  outline: none !important;
+  border: none !important;
 }
 
 .root {
@@ -44,17 +64,24 @@
 }
 
 /* Force control background */
-.root :global(.g-text-input__control) {
+.root :global(.g-text-input__control),
+.root :global(.g-text-area__control) {
   background: var(--rplus-input-bg) !important;
   border-radius: 8px !important;
+}
+
+.root :global(.g-text-input__control) {
   /* Match Gravity Button 'L' (36px) exactly */
   height: 36px !important;
 }
 
-/* Aggressively target the input element */
+/* Aggressively target the input/textarea element */
 .root input,
+.root textarea,
 .root :global(.g-text-input__control input),
-.root :global(.g-text-input__content input) {
+.root :global(.g-text-input__content input),
+.root :global(.g-text-area__control textarea),
+.root :global(.g-text-area__content textarea) {
   color: var(--rplus-input-text) !important;
   caret-color: var(--rplus-input-text) !important;
   font-size: 14px !important;
@@ -63,9 +90,31 @@
   /* Override explicit webkit styling */
 }
 
-/* Aggressively target placeholder */
+/* Allow vertical resize for textareas with constraints */
+.root textarea,
+.root :global(.g-text-area__control textarea),
+.root :global(.g-text-area__content textarea) {
+  resize: vertical !important;
+  min-height: 80px !important;
+  max-height: 500px !important;
+  resize: vertical !important;
+  min-height: 80px !important;
+  max-height: 500px !important;
+}
+
 .root input::placeholder,
-.root :global(.g-text-input__control input::placeholder) {
+.root textarea::placeholder,
+.root :global(.g-text-input__control input)::placeholder,
+.root :global(.g-text-input__content input)::placeholder,
+.root :global(.g-text-area__control textarea)::placeholder,
+.root :global(.g-text-area__content textarea)::placeholder {
+  color: var(--rplus-input-placeholder) !important;
+  -webkit-text-fill-color: var(--rplus-input-placeholder) !important;
+  opacity: 1 !important;
+}
+
+.root :global(.g-text-input__icon),
+.root :global(.g-text-input__icon .g-icon) {
   color: var(--rplus-input-placeholder) !important;
   -webkit-text-fill-color: var(--rplus-input-placeholder) !important;
   opacity: 1 !important;

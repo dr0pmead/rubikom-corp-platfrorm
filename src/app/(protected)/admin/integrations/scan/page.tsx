@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { AccessGate } from "@/components/auth/AccessGate";
 import { Permissions } from "@/lib/access/permissions";
 import { PageShell } from "@/components/rplus-ui/PageShell";
@@ -12,6 +12,7 @@ import { getIntegrationKeys, scanIntegration } from "@/lib/integration/api";
 import { issueQrToken } from "@/lib/users/api/qr";
 import { apiJson } from "@/lib/api/http";
 import { useIntegrations } from "../hooks/useIntegrations";
+import { useTranslation } from "@/components/providers/i18n-provider";
 
 interface UserOption {
   id: string;
@@ -20,6 +21,7 @@ interface UserOption {
 
 export default function IntegrationScanTestPage() {
   const { integrations } = useIntegrations();
+  const { text } = useTranslation();
 
   const [users, setUsers] = useState<UserOption[]>([]);
   const [usersLoading, setUsersLoading] = useState(false);
@@ -66,28 +68,28 @@ export default function IntegrationScanTestPage() {
 
   const scanReadiness = useMemo(() => {
     if (!selectedIntegration) {
-      return { ok: false, reason: "???????? ?????????? ??? ????? /scan." };
+      return { ok: false, reason: text("integrations", "not_found_desc") };
     }
     if (!selectedIntegration.isDiscountPartner) {
-      return { ok: false, reason: "/scan ???????? ?????? ??? ??????????? ??????????." };
+      return { ok: false, reason: text("integrations", "scan_partner_only") };
     }
-    if (!selectedIntegration.profileFields || selectedIntegration.profileFields.length === 0) {
-      return { ok: false, reason: "???????? ???? ?????? (profile_fields), ????? ???????? /scan." };
+    if (selectedIntegration.discountPartner === null || selectedIntegration.discountPartner === undefined) {
+      return { ok: false, reason: text("integrations", "details_discount_partner_required") };
     }
     return { ok: true, reason: "" };
-  }, [selectedIntegration]);
+  }, [selectedIntegration, text]);
 
   const keyOptions = useMemo(() => {
     return integrationKeys.map((item) => {
       const prefix = item.prefix ?? item.Prefix ?? "";
       const status = item.status ?? item.Status ?? "";
-      const label = prefix ? `${prefix} ${status ? `· ${status}` : ""}`.trim() : item.id ?? item.Id;
+      const label = prefix ? `${prefix} ${status ? `- ${status}` : ""} `.trim() : item.id ?? item.Id;
       return {
         value: item.id ?? item.Id ?? "",
-        label: label || "Ключ",
+        label: label || text("integrations", "key_label"),
       };
     });
-  }, [integrationKeys]);
+  }, [integrationKeys, text]);
 
   useEffect(() => {
     let active = true;
@@ -168,7 +170,7 @@ export default function IntegrationScanTestPage() {
     if (!integrationId) return;
     if (!apiKey) return;
     try {
-      localStorage.setItem(`rplus.integrationKey.${integrationId}`, apiKey);
+      localStorage.setItem(`rplus.integrationKey.${integrationId} `, apiKey);
     } catch {
       // ignore storage errors
     }
@@ -178,7 +180,7 @@ export default function IntegrationScanTestPage() {
     if (!integrationId) return;
     if (apiKey) return;
     try {
-      const cached = localStorage.getItem(`rplus.integrationKey.${integrationId}`);
+      const cached = localStorage.getItem(`rplus.integrationKey.${integrationId} `);
       if (cached) setApiKey(cached);
     } catch {
       // ignore storage errors
@@ -201,10 +203,10 @@ export default function IntegrationScanTestPage() {
   useEffect(() => {
     if (!integrationId) return;
     if (!contextId) {
-      setContextId(`ctx-${integrationId.slice(0, 8)}`);
+      setContextId(`ctx - ${integrationId.slice(0, 8)} `);
     }
     if (!deviceId) {
-      setDeviceId(`dev-${integrationId.slice(0, 8)}`);
+      setDeviceId(`dev - ${integrationId.slice(0, 8)} `);
     }
   }, [integrationId, contextId, deviceId]);
 
@@ -218,7 +220,7 @@ export default function IntegrationScanTestPage() {
     const next =
       typeof crypto !== "undefined" && "randomUUID" in crypto
         ? crypto.randomUUID()
-        : `trace-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`;
+        : `trace - ${Date.now()} -${Math.random().toString(16).slice(2, 10)} `;
     setTraceId(next);
   }, [traceId]);
 
@@ -231,15 +233,15 @@ export default function IntegrationScanTestPage() {
 
   const handleIssueToken = async () => {
     if (!userId) {
-      toast.error("Выберите пользователя для генерации QR-токена");
+      toast.error(text("integrations", "error_user_required"));
       return;
     }
     try {
       const res = await issueQrToken(userId);
       setQrToken(res.token ?? "");
-      toast.success("QR-токен создан");
+      toast.success(text("integrations", "qr_token_created"));
     } catch (e: any) {
-      toast.error(e?.message ?? "Не удалось получить QR-токен");
+      toast.error(e?.message ?? text("integrations", "error_qr"));
     }
   };
 
@@ -249,11 +251,11 @@ export default function IntegrationScanTestPage() {
       return;
     }
     if (!apiKey.trim()) {
-      toast.error("Укажите API-ключ интеграции");
+      toast.error(text("integrations", "error_api_key"));
       return;
     }
     if (!qrToken.trim()) {
-      toast.error("Укажите QR-токен");
+      toast.error(text("integrations", "error_qr"));
       return;
     }
 
@@ -276,14 +278,14 @@ export default function IntegrationScanTestPage() {
 
       if (!result.ok) {
         setResponse(result.error ?? { error: "scan_failed" });
-        toast.error("Скан не прошел");
+        toast.error(text("integrations", "scan_failed"));
         return;
       }
 
       setResponse(result.data);
-      toast.success("Скан выполнен");
+      toast.success(text("integrations", "scan_success"));
     } catch (e: any) {
-      toast.error(e?.message ?? "Ошибка сканирования");
+      toast.error(e?.message ?? text("integrations", "error_scan"));
     } finally {
       setIsLoading(false);
     }
@@ -292,15 +294,15 @@ export default function IntegrationScanTestPage() {
   return (
     <AccessGate capability={[Permissions.INTEGRATIONS_READ, Permissions.INTEGRATIONS_MANAGE]}>
       <PageShell
-        title="Проверка сканов"
-        description="Тестовый вызов /scan для интеграций. Используйте API-ключ и QR-токен."
+        title={text("integrations", "scan_title")}
+        description={text("integrations", "scan_desc")}
         actions={
           <div className="flex items-center gap-2">
             <Button view="flat" onClick={handleIssueToken}>
-              Сгенерировать QR-токен
+              {text("integrations", "generate_qr")}
             </Button>
             <Button onClick={handleScan} disabled={isLoading || !scanReadiness.ok}>
-              {isLoading ? "Сканирование..." : "Сканировать"}
+              {isLoading ? text("integrations", "scanning") : text("integrations", "scan_button")}
             </Button>
           </div>
         }
@@ -319,16 +321,16 @@ export default function IntegrationScanTestPage() {
                 setQrToken("");
               }}
               options={userOptions}
-              placeholder={usersLoading ? "Загрузка пользователей..." : "Пользователь"}
-              label="Пользователь (для QR)"
+              placeholder={usersLoading ? text("common", "loading") : text("integrations", "user_qr")}
+              label={text("integrations", "user_qr")}
               disabled={usersLoading || userOptions.length === 0}
             />
             <Select
               value={integrationId}
               onChange={setIntegrationId}
               options={integrationOptions}
-              placeholder="Интеграция"
-              label="Интеграция (для удобства)"
+              placeholder={text("integrations", "integration_label")}
+              label={text("integrations", "integration_label")}
             />
             <Select
               value={selectedKeyId}
@@ -341,23 +343,23 @@ export default function IntegrationScanTestPage() {
                 }
               }}
               options={keyOptions}
-              placeholder={keysLoading ? "Загрузка ключей..." : "Ключ интеграции"}
-              label="Ключи (если доступны)"
+              placeholder={keysLoading ? text("common", "loading") : text("integrations", "key_label")}
+              label={text("integrations", "key_label")}
               disabled={!integrationId || keysLoading || keyOptions.length === 0}
             />
             <Input
               value={apiKey}
               onUpdate={setApiKey}
-              placeholder="API-ключ интеграции"
-              label="API-ключ"
+              placeholder={text("integrations", "api_key_label")}
+              label={text("integrations", "api_key_label")}
               size="l"
               clearable
             />
             <Input
               value={qrToken}
               onUpdate={setQrToken}
-              placeholder="QR-токен"
-              label="QR-токен"
+              placeholder={text("integrations", "qr_token_label") || "QR Token"}
+              label={text("integrations", "qr_token_label")}
               size="l"
               clearable
             />
@@ -365,7 +367,7 @@ export default function IntegrationScanTestPage() {
               value={scanContext}
               onUpdate={setScanContext}
               placeholder="mp | partner | access"
-              label="x-scan-context (опционально)"
+              label={text("integrations", "scan_context") + " (opt)"}
               size="l"
               clearable
             />
@@ -373,7 +375,7 @@ export default function IntegrationScanTestPage() {
               value={contextId}
               onUpdate={setContextId}
               placeholder="context id"
-              label="x-context-id (опционально)"
+              label={text("integrations", "context_id") + " (opt)"}
               size="l"
               clearable
             />
@@ -381,7 +383,7 @@ export default function IntegrationScanTestPage() {
               value={deviceId}
               onUpdate={setDeviceId}
               placeholder="device id"
-              label="x-device-id (опционально)"
+              label={text("integrations", "device_id") + " (opt)"}
               size="l"
               clearable
             />
@@ -389,7 +391,7 @@ export default function IntegrationScanTestPage() {
               value={deviceType}
               onUpdate={setDeviceType}
               placeholder="mp | access"
-              label="x-device-type (опционально)"
+              label={text("integrations", "device_type") + " (opt)"}
               size="l"
               clearable
             />
@@ -397,7 +399,7 @@ export default function IntegrationScanTestPage() {
               value={signatureTimestamp}
               onUpdate={setSignatureTimestamp}
               placeholder="unix timestamp"
-              label="X-Scan-Timestamp (опционально)"
+              label={text("integrations", "timestamp") + " (opt)"}
               size="l"
               clearable
             />
@@ -405,7 +407,7 @@ export default function IntegrationScanTestPage() {
               value={signature}
               onUpdate={setSignature}
               placeholder="HMAC signature"
-              label="X-Scan-Signature (опционально)"
+              label={text("integrations", "signature") + " (opt)"}
               size="l"
               clearable
             />
@@ -413,7 +415,7 @@ export default function IntegrationScanTestPage() {
               value={traceId}
               onUpdate={setTraceId}
               placeholder="trace id"
-              label="x-trace-id (опционально)"
+              label={text("integrations", "trace_id") + " (opt)"}
               size="l"
               clearable
             />
@@ -427,10 +429,10 @@ export default function IntegrationScanTestPage() {
 
           <div className="rounded-2xl border border-border/40 bg-surface p-4">
             <div className="text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
-              Ответ /scan
+              {text("integrations", "scan_response")}
             </div>
             <pre className="mt-3 whitespace-pre-wrap text-xs text-foreground/90">
-              {response ? JSON.stringify(response, null, 2) : "Нет ответа"}
+              {response ? JSON.stringify(response, null, 2) : text("common", "no_data")}
             </pre>
           </div>
         </div>

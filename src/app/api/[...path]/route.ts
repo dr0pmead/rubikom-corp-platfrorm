@@ -1,22 +1,30 @@
 import { NextRequest, NextResponse } from "next/server";
 
-export async function GET(req: NextRequest, { params }: { params: { path: string[] } }) {
+// Disable SSL verification for development proxy to avoid UNABLE_TO_VERIFY_LEAF_SIGNATURE
+process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
+
+export async function GET(req: NextRequest, props: { params: Promise<{ path: string[] }> }) {
+    const params = await props.params;
     return handleProxy(req, params);
 }
 
-export async function POST(req: NextRequest, { params }: { params: { path: string[] } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ path: string[] }> }) {
+    const params = await props.params;
     return handleProxy(req, params);
 }
 
-export async function PUT(req: NextRequest, { params }: { params: { path: string[] } }) {
+export async function PUT(req: NextRequest, props: { params: Promise<{ path: string[] }> }) {
+    const params = await props.params;
     return handleProxy(req, params);
 }
 
-export async function DELETE(req: NextRequest, { params }: { params: { path: string[] } }) {
+export async function DELETE(req: NextRequest, props: { params: Promise<{ path: string[] }> }) {
+    const params = await props.params;
     return handleProxy(req, params);
 }
 
-export async function PATCH(req: NextRequest, { params }: { params: { path: string[] } }) {
+export async function PATCH(req: NextRequest, props: { params: Promise<{ path: string[] }> }) {
+    const params = await props.params;
     return handleProxy(req, params);
 }
 

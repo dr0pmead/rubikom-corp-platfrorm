@@ -6,7 +6,7 @@ import { File as FileIcon, TrashBin, ArrowUpFromLine } from "@gravity-ui/icons";
 import { UploadCloud } from "lucide-react";
 import type { EmployeeDocumentDto } from "@/lib/hr/api";
 import { cn } from "@/lib/utils";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 const documentTypeOptions = [
     { value: "IdentityCard_KZ", content: "Удостоверение личности (KZ)" },

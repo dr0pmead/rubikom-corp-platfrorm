@@ -2,8 +2,6 @@
 
 import { forwardRef, useState } from "react";
 import type { TextAreaProps } from "@gravity-ui/uikit";
-import { TextArea as GravityTextArea } from "@gravity-ui/uikit";
-import { motion } from "framer-motion";
 import { RPLUS_MOTION_SPRING } from "./motion";
 import styles from "./Input.module.css";
 
@@ -29,6 +27,8 @@ export const TextArea = forwardRef<HTMLTextAreaElement, CustomTextAreaProps>(fun
         disabled,
         label,
         description,
+        minRows,
+        maxRows,
         ...props
     },
     ref,
@@ -42,20 +42,19 @@ export const TextArea = forwardRef<HTMLTextAreaElement, CustomTextAreaProps>(fun
     // Since TextArea usually needs height handling, we might just assume standard block behavior
 
     const content = (
-        <motion.div
+        <div
             className={`${styles.root} ${disabled ? styles.disabled : ""} ${!label && !description ? (className ?? "") : ""}`}
-            onHoverStart={() => setIsHovered(true)}
-            onHoverEnd={() => setIsHovered(false)}
-            animate={{
-                ["--rplus-input-bg" as never]: bg,
+            onMouseEnter={() => setIsHovered(true)}
+            onMouseLeave={() => setIsHovered(false)}
+            style={{
+                ["--rplus-input-bg" as string]: bg,
             }}
-            transition={RPLUS_MOTION_SPRING}
         >
-            <GravityTextArea
+            <textarea
                 ref={ref}
                 {...props}
                 value={value}
-                onUpdate={onUpdate}
+                onChange={(e) => onUpdate?.(e.target.value)}
                 disabled={disabled}
                 onFocus={(event) => {
                     setIsFocused(true);
@@ -65,10 +64,13 @@ export const TextArea = forwardRef<HTMLTextAreaElement, CustomTextAreaProps>(fun
                     setIsFocused(false);
                     onBlur?.(event);
                 }}
-                onMouseEnter={onMouseEnter}
-                onMouseLeave={onMouseLeave}
+                className="w-full h-full border-none outline-none resize-y text-sm font-medium p-3 rounded-[8px] bg-transparent"
+                style={{
+                    background: "var(--rplus-input-bg)",
+                    color: "var(--rplus-input-text)"
+                }}
             />
-        </motion.div>
+        </div>
     );
 
     if (!label && !description) return content;

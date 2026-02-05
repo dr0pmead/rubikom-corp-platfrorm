@@ -1,13 +1,13 @@
 ﻿import type { RegistryColumn, RegistryRowModel } from "@/components/rplus-ui/registry/types";
 import type { LoyaltyGraphRuleDto } from "@/lib/loyalty/graph";
 
-export const LOYALTY_RULE_COLUMNS: RegistryColumn[] = [
-  { id: "title", label: "Правило", width: "3fr" },
-  { id: "source", label: "Источник", width: "1fr" },
-  { id: "topic", label: "Событие", width: "1.5fr" },
-  { id: "priority", label: "Приоритет", width: "0.8fr", align: "right" },
-  { id: "status", label: "Статус", width: "1.2fr" },
-  { id: "updated", label: "Обновлено", width: "1.5fr" },
+export const getLoyaltyRuleColumns = (text: (keyset: string, key: string) => string): RegistryColumn[] => [
+  { id: "title", label: text("loyalty", "col_rule"), width: "3fr" },
+  { id: "source", label: text("loyalty", "col_source"), width: "1fr" },
+  { id: "topic", label: text("loyalty", "col_topic"), width: "1.5fr" },
+  { id: "priority", label: text("loyalty", "col_priority"), width: "0.8fr", align: "right" },
+  { id: "status", label: text("loyalty", "col_status"), width: "1.2fr" },
+  { id: "updated", label: text("loyalty", "col_updated"), width: "1.5fr" },
 ];
 
 const formatDate = (value?: string) => {
@@ -22,6 +22,7 @@ export const buildGraphRuleRows = (
   opts: {
     onOpen: (rule: LoyaltyGraphRuleDto) => void;
     onToggleActive: (rule: LoyaltyGraphRuleDto, next: boolean) => void;
+    text: (keyset: string, key: string) => string;
   },
 ): RegistryRowModel[] =>
   rules.map((rule) => {
@@ -42,21 +43,21 @@ export const buildGraphRuleRows = (
         },
         {
           type: "text",
-          text: isSystem ? "Система" : "Вручную",
+          text: isSystem ? opts.text("loyalty", "system") : opts.text("loyalty", "manual"),
           tone: isSystem ? "muted" : "default",
         },
         { type: "text", text: rule.topic || "—" },
         { type: "text", text: String(rule.priority ?? "—"), align: "right" },
         {
           type: "badge",
-          text: rule.isActive ? "Активно" : "Пауза",
+          text: rule.isActive ? opts.text("loyalty", "active") : opts.text("loyalty", "paused"),
           tone: rule.isActive ? "success" : "neutral",
         },
         { type: "text", text: formatDate(rule.updatedAt), tone: "muted" },
       ],
       actions: isSystem ? undefined : {
         primary: {
-          label: rule.isActive ? "Пауза" : "Запустить",
+          label: rule.isActive ? opts.text("loyalty", "pause") : opts.text("loyalty", "activate"),
           onClick: () => opts.onToggleActive(rule, !rule.isActive),
         },
       },

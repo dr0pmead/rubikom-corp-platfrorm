@@ -16,7 +16,7 @@ export function AppFooter({ className, style }: { className?: string; style?: CS
             style={style}
         >
             <div className="flex items-center gap-1">
-                <span>© «Рубиком. Корпоративный портал»</span>
+                <span>(c) Rubikom Corporate Portal</span>
                 <span>{year}</span>
             </div>
 

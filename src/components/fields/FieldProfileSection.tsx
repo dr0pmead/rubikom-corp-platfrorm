@@ -2,10 +2,11 @@
 
 import React, { useMemo, useState } from "react";
 import { Button } from "@gravity-ui/uikit";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import type { HrCustomFieldDefinition } from "@/lib/hr/api";
 import { downloadHrFile, fetchHrFileBlob, uploadHrFile, uploadHrProfilePhoto } from "@/lib/hr/api";
 import { CustomFieldInput } from "@/components/fields/CustomFieldInput";
+import { parseHrFieldOptions } from "@/lib/hr/fieldOptions";
 import { AlertTriangle } from "lucide-react";
 
 type ValueMap = Record<string, unknown>;
@@ -18,24 +19,18 @@ interface FieldProfileSectionProps {
   canEdit: boolean;
   onSave: (items: { fieldKey: string; value: unknown }[]) => void;
   saveLoading: boolean;
+  tabOptions?: { value: string; label: string; order?: number }[];
 }
 
-const sectionTitleClass = "text-xs font-bold text-muted-foreground uppercase tracking-wider mb-4";
+const tabTitleClass = "text-xs font-bold text-muted-foreground uppercase tracking-wider mb-4";
 
-function splitGroup(raw?: string | null) {
-  if (!raw) return { entity: "employee", group: "Основные" };
+function parseGroupPath(raw?: string | null) {
+  if (!raw) return { entity: "employee", tab: "Account" };
   if (raw.includes("/")) {
-    const [, ...rest] = raw.split("/");
-    const group = rest.join("/") || "Основные";
-    return { group };
+    const [entity, tab] = raw.split("/");
+    return { entity: entity || "employee", tab: tab || "Account" };
   }
-  return { group: raw || "Основные" };
-}
-
-function normalizeGroupName(group: string) {
-  if (!group) return "Основные";
-  if (group.toLowerCase() === "системные") return "Основные";
-  return group;
+  return { entity: "employee", tab: raw || "Account" };
 }
 
 export function FieldProfileSection({
@@ -46,14 +41,10 @@ export function FieldProfileSection({
   canEdit,
   onSave,
   saveLoading,
+  tabOptions = [],
 }: FieldProfileSectionProps) {
   const [uploadingKey, setUploadingKey] = useState<string | null>(null);
   const [dirtyFields, setDirtyFields] = useState<Set<string>>(new Set());
-
-  const hiddenKeys = useMemo(
-    () => new Set(["login", "email", "phone", "password", "firstName", "lastName", "middleName"]),
-    []
-  );
 
   const photoField = useMemo(
     () => definitions.find((field) => field.key === "photo"),
@@ -62,19 +53,46 @@ export function FieldProfileSection({
   const [previewUrls, setPreviewUrls] = useState<Record<string, string>>({});
   const [photoLoading, setPhotoLoading] = useState(false);
 
-  const grouped = useMemo(() => {
-    const map = new Map<string, HrCustomFieldDefinition[]>();
+  const { tabsByKey, orderedTabs } = useMemo(() => {
+    const tabs = new Map<string, HrCustomFieldDefinition[]>();
+    const allowedTabs = new Set(tabOptions.map((tab) => tab.value));
     for (const field of definitions) {
       if (field.key === "photo") continue;
-      if (hiddenKeys.has(field.key)) continue;
-      const { group } = splitGroup(field.group);
-      const label = normalizeGroupName(group);
-      const list = map.get(label) ?? [];
+      const options = parseHrFieldOptions(field.optionsJson);
+      if (options.showInEdit === false) continue;
+      const { tab } = parseGroupPath(field.group);
+      if (tabOptions.length > 0 && !allowedTabs.has(tab)) continue;
+      const list = tabs.get(tab) ?? [];
       list.push(field);
-      map.set(label, list);
+      tabs.set(tab, list);
     }
-    return Array.from(map.entries());
-  }, [definitions, hiddenKeys]);
+
+    const tabList = tabOptions.length > 0
+      ? tabOptions.map((tab) => ({
+          tabKey: tab.value,
+          tabLabel: tab.label,
+          tabOrder: tab.order ?? 0,
+        }))
+      : Array.from(tabs.entries()).map(([tabKey, fields]) => ({
+          tabKey,
+          tabLabel: tabKey,
+          tabOrder: fields[0]?.order ?? 0,
+        }));
+
+    if (tabOptions.length > 0) {
+      tabList.sort((a, b) => (a.tabOrder ?? 0) - (b.tabOrder ?? 0));
+    }
+
+    return { tabsByKey: tabs, orderedTabs: tabList };
+  }, [definitions, tabOptions]);
+
+  const [activeTab, setActiveTab] = useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (!activeTab && orderedTabs.length > 0) {
+      setActiveTab(orderedTabs[0].tabKey);
+    }
+  }, [activeTab, orderedTabs]);
 
   function updateValue(key: string, value: unknown) {
     setValues({ ...values, [key]: value });
@@ -106,41 +124,62 @@ export function FieldProfileSection({
           return next;
         });
       })
+      .catch((e) => {
+        if (e.name !== "AbortError") console.error(e);
+      })
       .finally(() => setPhotoLoading(false));
 
     return () => controller.abort();
   }, [userId, values.photo, previewUrls.photo]);
 
-  async function handleFileUpload(fieldKey: string, file: File) {
+  async function handleFileUpload(fieldKey: string, file: File | File[]) {
     setUploadingKey(fieldKey);
     try {
-      const res =
-        fieldKey === "photo"
-          ? await uploadHrProfilePhoto(userId, file)
-          : await uploadHrFile(userId, file);
-      if (!res.ok) {
-        toast.error(res.error);
-        return;
+      const files = Array.isArray(file) ? file : [file];
+      const isPhoto = fieldKey === "photo";
+      const uploadedIds: string[] = [];
+
+      for (const item of files) {
+        const res = isPhoto
+          ? await uploadHrProfilePhoto(userId, item)
+          : await uploadHrFile(userId, item);
+        if (!res.ok) {
+          toast.error(res.error);
+          return;
+        }
+        uploadedIds.push(res.file.id);
+
+        if (item.type.startsWith("image/")) {
+          setPreviewUrls((prev) => {
+            const next = { ...prev };
+            if (next[fieldKey]) URL.revokeObjectURL(next[fieldKey]);
+            next[fieldKey] = URL.createObjectURL(item);
+            return next;
+          });
+        }
       }
-      updateValue(fieldKey, res.file.id);
-      if (file.type.startsWith("image/")) {
-        setPreviewUrls((prev) => {
-          const next = { ...prev };
-          if (next[fieldKey]) URL.revokeObjectURL(next[fieldKey]);
-          next[fieldKey] = URL.createObjectURL(file);
-          return next;
-        });
+
+      if (isPhoto) {
+        updateValue(fieldKey, uploadedIds[0] ?? null);
+      } else {
+        const existing = Array.isArray(values[fieldKey])
+          ? (values[fieldKey] as unknown[])
+          : values[fieldKey]
+            ? [values[fieldKey]]
+            : [];
+        updateValue(fieldKey, [...existing, ...uploadedIds]);
       }
-      toast.success("Файл загружен");
+
+      toast.success("File uploaded");
     } finally {
       setUploadingKey(null);
     }
   }
 
-  async function handleFileDownload(fieldKey: string) {
-    const fileId = getValue(fieldKey);
-    if (!fileId || typeof fileId !== "string") return;
-    const res = await downloadHrFile(userId, fileId, fieldKey);
+  async function handleFileDownload(fieldKey: string, fileId?: string) {
+    const resolvedId = fileId ?? getValue(fieldKey);
+    if (!resolvedId || typeof resolvedId !== "string") return;
+    const res = await downloadHrFile(userId, resolvedId, fieldKey);
     if (!res.ok) toast.error(res.error);
   }
 
@@ -156,7 +195,7 @@ export function FieldProfileSection({
   }
 
   if (definitions.length === 0) {
-    return <div className="py-10 text-sm text-muted-foreground italic">Поля профиля ещё не настроены.</div>;
+    return <div className="py-10 text-sm text-muted-foreground italic">Profile fields are not configured yet.</div>;
   }
 
   return (
@@ -166,18 +205,20 @@ export function FieldProfileSection({
           <div className="flex items-center gap-5">
             <div className="h-20 w-20 rounded-full bg-muted/40 border border-border/50 flex items-center justify-center overflow-hidden">
               {previewUrls.photo ? (
-                <img src={previewUrls.photo} alt="Фото" className="h-full w-full object-cover" />
+                <img src={previewUrls.photo} alt="Photo" className="h-full w-full object-cover" />
               ) : photoLoading ? (
-                <div className="text-[11px] text-muted-foreground text-center px-2">Загрузка...</div>
+                <div className="text-[11px] text-muted-foreground text-center px-2">Loading...</div>
               ) : typeof values.photo === "string" ? (
-                <div className="text-[11px] text-muted-foreground text-center px-2">Файл загружен</div>
+                <div className="text-[11px] text-muted-foreground text-center px-2">File uploaded</div>
               ) : (
-                <div className="text-[11px] text-muted-foreground text-center px-2">Фото отсутствует</div>
+                <div className="text-[11px] text-muted-foreground text-center px-2">No photo</div>
               )}
             </div>
             <div>
               <div className="text-sm font-semibold text-foreground">{photoField.label}</div>
-              <div className="text-xs text-muted-foreground mt-1">Персональное фото для карточки сотрудника.</div>
+              <div className="text-xs text-muted-foreground mt-1">
+                Personal photo for the employee card.
+              </div>
             </div>
           </div>
 
@@ -189,11 +230,11 @@ export function FieldProfileSection({
               loading={uploadingKey === "photo"}
               onClick={() => document.getElementById(`custom-file-${userId}-photo`)?.click()}
             >
-              Загрузить фото
+              Upload photo
             </Button>
             {typeof values.photo === "string" && (
               <Button view="flat" size="l" onClick={() => void handleFileDownload("photo")}>
-                Скачать
+                Download
               </Button>
             )}
             <input
@@ -210,37 +251,64 @@ export function FieldProfileSection({
         </section>
       )}
 
-      {grouped.map(([group, fields]) => (
-        <section key={group}>
-          <div className={sectionTitleClass}>{group}</div>
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-            {fields.map((field) => {
-              const value = getValue(field.key);
-              const label = field.required ? `${field.label} *` : field.label;
+      {orderedTabs.length > 1 && (
+        <div className="flex flex-wrap gap-2">
+          {orderedTabs.map((tab) => (
+            <Button
+              key={tab.tabKey}
+              view={activeTab === tab.tabKey ? "action" : "outlined"}
+              size="m"
+              onClick={() => setActiveTab(tab.tabKey)}
+            >
+              {tab.tabLabel}
+            </Button>
+          ))}
+        </div>
+      )}
 
-              return (
-                <FormField key={field.key} label={label} isDirty={dirtyFields.has(field.key)}>
-                  <CustomFieldInput
-                    userId={userId}
-                    field={field}
-                    value={value}
-                    canEdit={canEdit}
-                    uploading={uploadingKey === field.key}
-                    onChange={(v) => updateValue(field.key, v)}
-                    onUpload={(file) => void handleFileUpload(field.key, file)}
-                    onDownload={() => void handleFileDownload(field.key)}
-                  />
-                </FormField>
-              );
-            })}
-          </div>
-        </section>
-      ))}
+      {orderedTabs
+        .filter((tab) => (activeTab ? tab.tabKey === activeTab : true))
+        .map((tab) => {
+          const fields = tabsByKey.get(tab.tabKey) ?? [];
+          return (
+            <section key={tab.tabKey} className="space-y-6">
+              {orderedTabs.length === 1 && <div className={tabTitleClass}>{tab.tabLabel}</div>}
+              {fields.length === 0 ? (
+                <div className="text-sm text-muted-foreground italic">No fields configured for this tab yet.</div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                  {fields.map((field) => {
+                    const options = parseHrFieldOptions(field.optionsJson);
+                    const value = getValue(field.key);
+                    const label = field.required ? `${field.label} *` : field.label;
+                    const editable = canEdit && options.readOnlyEdit !== true;
+
+                    return (
+                      <FormField key={field.key} label={label} isDirty={dirtyFields.has(field.key)}>
+                        <CustomFieldInput
+                          userId={userId}
+                          field={field}
+                          value={value}
+                          allValues={values}
+                          canEdit={editable}
+                          uploading={uploadingKey === field.key}
+                          onChange={(v) => updateValue(field.key, v)}
+                          onUpload={(file) => void handleFileUpload(field.key, file)}
+                          onDownload={(fileId) => void handleFileDownload(field.key, fileId)}
+                        />
+                      </FormField>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          );
+        })}
 
       {canEdit && (
         <div className="flex justify-end">
           <Button view="action" size="l" onClick={handleSave} loading={saveLoading} disabled={dirtyFields.size === 0}>
-            Сохранить данные профиля
+            Save profile data
           </Button>
         </div>
       )}
@@ -264,7 +332,7 @@ function FormField({
         {isDirty && (
           <span className="flex items-center gap-1 text-[11px] text-amber-400">
             <AlertTriangle size={12} />
-            Изменено
+            Modified
           </span>
         )}
       </div>

@@ -5,6 +5,9 @@ export interface LoyaltyProfileResponse {
   pointsBalance: number;
   levelId?: string | null;
   level?: string | null;
+  discount?: number | null;
+  motivationDiscount?: number | null;
+  totalDiscount?: number | null;
   tags: string[];
   createdAt?: string;
   updatedAt?: string;

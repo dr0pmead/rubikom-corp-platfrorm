@@ -1,336 +1,140 @@
-﻿"use client";
+"use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { toast } from "sonner";
+import { useRouter } from "next/navigation";
+import { toast } from "@/lib/toast";
 import { AccessGate } from "@/components/auth/AccessGate";
 import { Permissions } from "@/lib/access/permissions";
 import { PageDetail } from "@/components/rplus-ui/PageDetail";
-import { Icon } from "@gravity-ui/uikit";
-import { Plus } from "@gravity-ui/icons";
 import { Button } from "@/components/rplus-ui/Button";
-import { MetaFieldTemplatesTable, MetaFieldRow } from "@/components/rplus-ui/meta/MetaFieldTemplatesTable";
-import { useMetaFieldTemplates, useMetaFieldTypes } from "@/lib/meta/hooks";
-import { createMetaField, deleteMetaField, updateMetaField } from "@/lib/meta/api";
-import { useAdvancedModeAccess } from "@/lib/meta/advanced";
-import { MetaContextPolicies } from "@/lib/meta/context";
+import { EmptyState } from "@/components/rplus-ui/EmptyState";
+import { RegistryTable } from "@/components/rplus-ui/registry/RegistryTable";
+import { RegistryColumn, RegistryRowModel } from "@/components/rplus-ui/registry/types";
+import {
+  listMetaFields,
+  MetaFieldDefinition,
+} from "@/lib/meta/api";
+import { useMetaEntityType } from "@/lib/meta/hooks";
+import { Plus } from "@gravity-ui/icons";
+import { Icon } from "@gravity-ui/uikit";
+import { useTranslation } from "@/components/providers/i18n-provider";
 
-const FALLBACK_FIELD_TYPE_OPTIONS: { value: string; label: string }[] = [
-  { value: "text", label: "Текст" },
-  { value: "number", label: "Число" },
-  { value: "boolean", label: "Да/Нет" },
-  { value: "datetime", label: "Дата/Время" },
-  { value: "select", label: "Выбор" },
-  { value: "reference", label: "Ссылка" },
-  { value: "file", label: "Файл" },
-  { value: "json", label: "JSON" },
-  { value: "system", label: "Системное" },
-];
+// ... existing imports
 
 const INTEGRATION_META_ENTITY_KEY = "integration_partner";
 const INTEGRATION_META_ENTITY_TITLE = "Интеграции: Партнёры";
-const INTEGRATION_META_ENTITY_DESCRIPTION = "Ноукод-поля партнёров интеграций";
 
 export default function IntegrationFieldsPage() {
   const router = useRouter();
-  const { entityType, fields, loading, error } = useMetaFieldTemplates(
-    INTEGRATION_META_ENTITY_KEY,
-    {
-      autoCreate: true,
-      title: INTEGRATION_META_ENTITY_TITLE,
-      description: INTEGRATION_META_ENTITY_DESCRIPTION,
-    },
-  );
-  const { types: metaTypes } = useMetaFieldTypes();
-  const contextPolicy = MetaContextPolicies.integrationPartnerFields;
-  const { advancedAllowed } = useAdvancedModeAccess({ allowAdvanced: contextPolicy.allowAdvanced });
-  const [draft, setDraft] = useState<MetaFieldRow[]>([]);
-  const [initialRows, setInitialRows] = useState<MetaFieldRow[]>([]);
-  const [deletedIds, setDeletedIds] = useState<string[]>([]);
+  const { text } = useTranslation();
 
-  const parseOptions = (optionsJson?: string | null) => {
-    if (!optionsJson) return {};
+  const { entityType, loading: typeLoading } = useMetaEntityType(INTEGRATION_META_ENTITY_KEY, {
+    autoCreate: true,
+    title: INTEGRATION_META_ENTITY_TITLE // This title is likely for backend creation, keep as is or use constant
+  });
+
+  // ... (State and logic)
+  const [fields, setFields] = useState<MetaFieldDefinition[]>([]);
+  const [loadingFields, setLoadingFields] = useState(true);
+
+  const reload = async () => {
+    // ... same reload logic
+    if (!entityType?.id) return;
+    setLoadingFields(true);
     try {
-      return JSON.parse(optionsJson) as {
-        description?: string;
-        uiPreset?: string;
-        behavior?: Record<string, any>;
-        constraints?: Record<string, any>;
-        advanced?: boolean;
-      };
-    } catch {
-      return {};
+      const nextFields = await listMetaFields(entityType.id);
+      setFields(nextFields.sort((a, b) => (a.order ?? 0) - (b.order ?? 0)));
+    } catch (e) {
+      console.error(e);
+      toast.error(text("integrations", "error_fields_load") || "Error loading fields"); // Suggest adding key
+    } finally {
+      setLoadingFields(false);
     }
-  };
-
-  const defaultUiPresetForType = (type: string) => {
-    switch (type) {
-      case "boolean":
-        return "switch";
-      case "file":
-        return "file";
-      case "reference":
-        return "reference";
-      case "select":
-        return "select";
-      case "datetime":
-        return "datetime";
-      case "system":
-        return "system";
-      case "json":
-        return "json";
-      case "number":
-        return "number";
-      default:
-        return "text";
-    }
-  };
-
-  const buildOptionsJson = (row: MetaFieldRow) => {
-    const uiPreset = row.uiPreset ?? defaultUiPresetForType(row.dataType);
-    const constraints = row.constraints ?? { required: false };
-    const behavior = (() => {
-      if (row.dataType === "select") {
-        const source = row.behavior?.source ?? { type: "static", options: [] };
-        return { ...(row.behavior ?? {}), source };
-      }
-      return row.behavior ?? undefined;
-    })();
-    const payload: Record<string, any> = {
-      description: row.description || undefined,
-      uiPreset,
-      behavior,
-      constraints,
-      advanced: row.isAdvanced || false,
-    };
-
-    Object.keys(payload).forEach((key) => {
-      if (payload[key] === undefined) delete payload[key];
-    });
-
-    if (Object.keys(payload).length === 0) return null;
-    return JSON.stringify(payload);
   };
 
   useEffect(() => {
-    if (!fields) return;
-    const rows = fields.map((field) => {
-      const options = parseOptions(field.optionsJson);
+    if (entityType) {
+      void reload();
+    }
+  }, [entityType]);
+
+  const handleAddField = () => {
+    router.push(`/admin/integrations/fields/create`);
+  };
+
+  const handleRowClick = (item: MetaFieldDefinition) => {
+    router.push(`/admin/integrations/fields/${item.id}`);
+  };
+
+  const fieldRows: RegistryRowModel[] = useMemo(() => {
+    return fields.map(field => {
+      let showInProfile = true;
+      try {
+        if (field.optionsJson) {
+          const opts = JSON.parse(field.optionsJson);
+          showInProfile = opts.showInProfile ?? true;
+        }
+      } catch { }
 
       return {
         id: field.id,
-        key: field.key,
-        title: field.title,
-        description: options.description ?? "",
-        dataType: field.dataType,
-        uiPreset: options.uiPreset,
-        behavior: options.behavior ?? null,
-        constraints: options.constraints ?? null,
-        isSystem: field.isSystem,
-        isAdvanced: options.advanced ?? false,
-      } satisfies MetaFieldRow;
+        cells: [
+          { type: "text", text: field.title, tone: "strong" },
+          { type: "text", text: field.key },
+          { type: "text", text: field.dataType },
+          { type: "text", text: String(field.order ?? 0), align: "right" },
+          { type: "text", text: showInProfile ? text("common", "yes") : text("common", "hidden"), tone: showInProfile ? "default" : "weak" },
+          { type: "text", text: field.isSystem ? text("integrations", "system") : (field.isRequired ? text("common", "yes") : text("common", "no")) },
+        ],
+        onOpen: () => handleRowClick(field)
+      };
     });
-    setDraft(rows);
-    setInitialRows(rows);
-    setDeletedIds([]);
-  }, [fields]);
+  }, [fields, text]);
 
-  const typeOptions = useMemo(() => {
-    const baseOptions = (!metaTypes || metaTypes.length === 0)
-      ? FALLBACK_FIELD_TYPE_OPTIONS
-      : metaTypes
-        .filter((type) => type.isActive && new Set(FALLBACK_FIELD_TYPE_OPTIONS.map((item) => item.value)).has(type.key))
-        .map((type) => ({
-          value: type.key,
-          label: type.title,
-        }));
+  const columns: RegistryColumn[] = [
+    { id: "title", label: text("integrations", "col_title"), width: "1fr" },
+    { id: "key", label: text("integrations", "col_key"), width: "200px" },
+    { id: "type", label: text("integrations", "col_type"), width: "150px" },
+    { id: "order", label: text("integrations", "col_order"), width: "80px", align: "right" },
+    { id: "visible", label: text("integrations", "col_visible"), width: "100px" },
+    { id: "required", label: text("integrations", "col_required"), width: "80px" },
+  ];
 
-    const allowedSet = contextPolicy.allowedTypes
-      ? new Set(contextPolicy.allowedTypes)
-      : null;
-
-    const filteredByContext = allowedSet
-      ? baseOptions.filter((option) => allowedSet.has(option.value))
-      : baseOptions;
-
-    if (advancedAllowed) return filteredByContext;
-
-    return filteredByContext.filter((option) => option.value !== "system" && option.value !== "json");
-  }, [metaTypes, advancedAllowed, contextPolicy.allowedTypes]);
-
-
-
-  const isDirty = useMemo(
-    () => JSON.stringify(draft) !== JSON.stringify(initialRows),
-    [draft, initialRows],
-  );
-
-  const updateRow = (index: number, patch: Partial<MetaFieldRow>) => {
-    setDraft((prev) =>
-      prev.map((row, i) => {
-        if (i !== index) return row;
-        const next = { ...row, ...patch };
-
-        if (patch.dataType) {
-          const prevDefault = defaultUiPresetForType(row.dataType);
-          const nextDefault = defaultUiPresetForType(patch.dataType);
-          if (!row.uiPreset || row.uiPreset === prevDefault) {
-            next.uiPreset = nextDefault;
-          }
-        }
-
-        return next;
-      }),
-    );
-  };
-
-  const removeRow = (index: number) => {
-    setDraft((prev) => {
-      const target = prev[index];
-      if (target?.id) {
-        setDeletedIds((current) => [...current, target.id]);
-      }
-      return prev.filter((_, i) => i !== index);
-    });
-  };
-
-  const addRow = () => {
-    setDraft((prev) => [
-      ...prev,
-      {
-        id: undefined,
-        key: "",
-        title: "",
-        description: "",
-        dataType: "text",
-        uiPreset: defaultUiPresetForType("text"),
-        behavior: null,
-        constraints: { required: false },
-        isAdvanced: false,
-      },
-    ]);
-  };
-
-  const handleSave = async () => {
-    if (!entityType?.id) {
-      toast.error("Не удалось определить тип сущности в Meta.");
-      return;
-    }
-
-    const normalized = draft.map((row) => ({
-      ...row,
-      id: row.id ?? "",
-      title: row.title.trim(),
-      key: row.key.trim().toLowerCase(),
-      description: row.description?.trim() || "",
-    }));
-
-    const invalid = normalized.find((row) => !row.key || !row.title);
-    if (invalid) {
-      toast.error("Заполните название и ID для всех полей.");
-      return;
-    }
-
-    const ids = normalized.map((row) => row.key);
-    const hasDuplicates = new Set(ids).size !== ids.length;
-    if (hasDuplicates) {
-      toast.error("ID полей должны быть уникальными.");
-      return;
-    }
-
-    const createQueue = normalized.filter((row) => !row.id);
-    const updateQueue = normalized.filter((row) => row.id);
-    const orderByKey = new Map(normalized.map((row, index) => [row.key, index]));
-
-    for (let index = 0; index < createQueue.length; index += 1) {
-      const row = createQueue[index];
-      const result = await createMetaField({
-        entityTypeId: entityType.id,
-        key: row.key,
-        title: row.title,
-        dataType: row.dataType,
-        order: orderByKey.get(row.key) ?? index,
-        isRequired: false,
-        isActive: true,
-        optionsJson: buildOptionsJson(row),
-      });
-
-      if (!result.ok) {
-        toast.error(`Не удалось создать поле ${row.title}`);
-        return;
-      }
-    }
-
-    for (let index = 0; index < updateQueue.length; index += 1) {
-      const row = updateQueue[index];
-      const result = await updateMetaField(row.id, {
-        key: row.key,
-        title: row.title,
-        dataType: row.dataType,
-        order: orderByKey.get(row.key) ?? index,
-        isActive: true,
-        optionsJson: buildOptionsJson(row),
-      });
-
-      if (!result.ok) {
-        toast.error(`Не удалось обновить поле ${row.title}`);
-        return;
-      }
-    }
-
-    for (const id of deletedIds) {
-      const result = await deleteMetaField(id);
-      if (!result.ok) {
-        toast.error("Не удалось удалить поле.");
-        return;
-      }
-    }
-
-    setDeletedIds([]);
-    toast.success("Шаблоны полей сохранены");
-  };
+  const isLoading = typeLoading || loadingFields;
 
   return (
-    <AccessGate capability={[Permissions.INTEGRATIONS_READ, Permissions.INTEGRATIONS_MANAGE]}>
+    <AccessGate capability={[Permissions.INTEGRATIONS_MANAGE]}>
       <PageDetail
-        title="Настройка полей"
-        isLoading={loading}
-        onBack={() => router.back()}
-        breadcrumbs={[
-          { text: "Администрирование", action: () => router.push("/admin") },
-          { text: "Интеграции", action: () => router.push("/admin/integrations") },
-          { text: "Поля", current: true },
-        ]}
+        title={text("integrations", "fields_title")}
+        onBack={() => router.push(`/admin/integrations`)}
         variant="transparent"
+        isLoading={isLoading}
+        breadcrumbs={[
+          { text: text("common", "admin"), action: () => router.push("/admin") },
+          { text: text("integrations", "title"), action: () => router.push("/admin/integrations") },
+          { text: text("integrations", "fields_title"), current: true },
+        ]}
         actions={
           <div className="flex items-center gap-2">
-            <Button
-              size="l"
-              view="normal"
-              className="gap-2"
-              onClick={addRow}
-            >
+            <Button size="l" view="action" onClick={handleAddField}>
               <Icon data={Plus} size={16} />
-              Добавить поле
-            </Button>
-            <div className="w-px h-6 bg-border/50 mx-2" />
-            <Button
-              size="l"
-              view="action"
-              onClick={handleSave}
-              disabled={loading || Boolean(error) || !isDirty}
-            >
-              Сохранить
+              {text("integrations", "add_field")}
             </Button>
           </div>
         }
       >
-        <div className="flex-1 min-h-0">
-          <MetaFieldTemplatesTable
-            rows={draft}
-            onRowChange={updateRow}
-            onRowRemove={removeRow}
-            typeOptions={typeOptions}
+        <div className="flex-1 flex flex-col min-h-0 pb-8">
+          <RegistryTable
+            columns={columns}
+            rows={fieldRows}
+            className="border-0 rounded-none sm:border sm:rounded-lg"
+            emptyState={
+              <EmptyState
+                title={text("integrations", "not_found_title")}
+                description={text("integrations", "not_found_desc")}
+                action={<Button onClick={handleAddField}>{text("integrations", "add_field")}</Button>}
+              />
+            }
           />
         </div>
       </PageDetail>

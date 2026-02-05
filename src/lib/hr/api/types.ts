@@ -25,6 +25,8 @@
     familyMembers?: FamilyMemberDto[];
     createdAt?: string;
     updatedAt?: string;
+    documentsData?: Record<string, any> | null;
+    familyData?: Record<string, any> | null;
 }
 
 export interface EmployeeAddressDto {
@@ -106,6 +108,8 @@ export interface UpsertHrProfileRequest {
     residentialAddress?: EmployeeAddressDto | null;
     bankDetails?: BankDetailsDto | null;
     militaryRecord?: MilitaryRecordDto | null;
+    documentsData?: Record<string, any> | null;
+    familyData?: Record<string, any> | null;
 }
 
 export interface CreateFamilyMemberRequest {

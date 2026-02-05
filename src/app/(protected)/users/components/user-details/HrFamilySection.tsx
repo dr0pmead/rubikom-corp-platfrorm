@@ -6,7 +6,7 @@ import { Xmark, File as FileIcon, TrashBin, ArrowUpFromLine, CloudArrowUpIn } fr
 import { UploadCloud } from "lucide-react";
 import type { FamilyMemberDto } from "@/lib/hr/api";
 import { cn } from "@/lib/utils";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 const relationOptions = [
     { value: "SPOUSE", content: "Супруг(а)" },

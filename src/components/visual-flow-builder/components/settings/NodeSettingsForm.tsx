@@ -15,6 +15,21 @@ export const NodeSettingsForm = ({ node, definition, onSubmit }: NodeSettingsFor
         onSubmit({ data: { [key]: value } });
     };
 
+    const toTextValue = (value: unknown) => {
+        if (value === null || value === undefined) return '';
+        if (typeof value === 'string') return value;
+        if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+        return '';
+    };
+
+    const toNumberValue = (value: unknown) => {
+        if (typeof value === 'number' && Number.isFinite(value)) return value;
+        if (typeof value === 'string' && value.trim() !== '' && !Number.isNaN(Number(value))) {
+            return Number(value);
+        }
+        return '';
+    };
+
     const hasCustomComponent = !!definition?.settings?.component;
     const hasSchema = !!definition?.settings?.schema;
 
@@ -45,7 +60,7 @@ export const NodeSettingsForm = ({ node, definition, onSubmit }: NodeSettingsFor
                         {/* RENDER FIELD BY TYPE */}
                         {field.type === 'string' && (
                             <TextInput
-                                value={value || ''}
+                                value={toTextValue(value)}
                                 placeholder={field.placeholder}
                                 onChange={e => handleFieldChange(field.key, e.target.value)}
                                 size="l"
@@ -55,7 +70,7 @@ export const NodeSettingsForm = ({ node, definition, onSubmit }: NodeSettingsFor
                         {field.type === 'number' && (
                             <TextInput
                                 type="number"
-                                value={value || ''}
+                                value={toNumberValue(value)}
                                 placeholder={field.placeholder}
                                 onChange={e => handleFieldChange(field.key, Number(e.target.value))}
                                 size="l"
@@ -67,7 +82,11 @@ export const NodeSettingsForm = ({ node, definition, onSubmit }: NodeSettingsFor
                                 value={value ? [value] : []}
                                 options={
                                     Array.isArray(field.options)
-                                        ? field.options.map(opt => typeof opt === 'string' ? { value: opt, content: opt } : { value: opt.value, content: opt.label })
+                                        ? field.options.map(opt =>
+                                            typeof opt === 'string'
+                                                ? { value: opt, content: opt }
+                                                : { value: opt.value, content: opt.label ?? String(opt.value) }
+                                        )
                                         : []
                                 }
                                 onUpdate={(vals) => handleFieldChange(field.key, vals[0])}

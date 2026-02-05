@@ -87,16 +87,18 @@ export function useMetaFieldTemplates(entityTypeKey: string, options?: UseMetaEn
     void loadFields();
   }, [entityType?.id, loadFields]);
 
+  const reload = useCallback(async () => {
+    await reloadType();
+    await loadFields();
+  }, [reloadType, loadFields]);
+
   return {
     entityType,
     fields,
     setFields,
     loading: typeLoading || loading,
     error: typeError ?? error,
-    reload: async () => {
-      await reloadType();
-      await loadFields();
-    },
+    reload,
   };
 }
 

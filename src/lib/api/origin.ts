@@ -22,3 +22,21 @@ export function getApiOriginFallback(): string {
   if (host === "localhost" || host === "127.0.0.1") return "";
   return "";
 }
+
+// Resolve API origin for client usage, avoiding internal docker hostnames in browser context.
+export function resolveApiOrigin(): string {
+  if (typeof window === "undefined") return API_ORIGIN;
+  const fallback = getApiOriginFallback();
+  if (!API_ORIGIN) return fallback;
+
+  const currentHost = window.location.hostname.toLowerCase();
+  try {
+    const apiHost = new URL(API_ORIGIN, window.location.origin).hostname.toLowerCase();
+    if (apiHost.includes("rplus-kernel")) return fallback;
+    if ((apiHost === "localhost" || apiHost === "127.0.0.1") && apiHost !== currentHost) return fallback;
+  } catch {
+    return fallback;
+  }
+
+  return API_ORIGIN;
+}

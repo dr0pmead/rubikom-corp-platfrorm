@@ -140,27 +140,22 @@ interface RegistryRowProps {
   index: number;
 }
 
-import { motion } from "framer-motion";
-import { RPLUS_MOTION_SPRING } from "../motion";
+
 
 export function RegistryRow({ columns, row, index }: RegistryRowProps) {
   const template = columns.map((col) => col.width ?? "1fr").join(" ");
-
   return (
-    <motion.div
-      layout // Smooth reorder animation
-      initial={{ opacity: 0, y: 5 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.98 }}
-      transition={RPLUS_MOTION_SPRING}
+    <div
       className={cn(
-        "group grid items-center gap-3 px-8 h-12 text-[13px] text-foreground/70 cursor-pointer relative",
+        "group grid items-center gap-3 px-8 h-12 text-[13px] text-foreground/70 cursor-pointer relative border-b border-border/40 last:border-0",
         "transition-colors duration-200",
         index % 2 === 1 ? "bg-muted/20 hover:bg-muted/40" : "bg-transparent hover:bg-muted/20"
       )}
-      style={{ gridTemplateColumns: template }}
-      onClick={() => row.onOpen?.()}
+      onClick={() => {
+        row.onOpen?.();
+      }}
       role={row.onOpen ? "button" : undefined}
+      style={{ gridTemplateColumns: template }}
     >
       {row.cells.map((cell, index) => (
         <RegistryCellView key={`${row.id}-${index}`} cell={cell} />
@@ -169,6 +164,6 @@ export function RegistryRow({ columns, row, index }: RegistryRowProps) {
         {/* Actions need z-index to stay clickable above row click */}
         {row.actions ? <EntityActions {...row.actions} /> : null}
       </div>
-    </motion.div>
+    </div>
   );
 }

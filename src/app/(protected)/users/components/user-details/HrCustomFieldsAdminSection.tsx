@@ -1,11 +1,12 @@
-﻿"use client";
+"use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Button, Select, TextInput } from "@gravity-ui/uikit";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import type { HrCustomFieldDefinition, HrCustomFieldType } from "@/lib/hr/api";
 import { deleteHrCustomField, updateHrCustomField } from "@/lib/hr/api";
 import { Switch } from "@/components/ui/switch";
+import { getMetaListByKey, listMetaListItems } from "@/lib/meta/api";
 
 interface HrCustomFieldsAdminSectionProps {
   fields: HrCustomFieldDefinition[];
@@ -14,46 +15,58 @@ interface HrCustomFieldsAdminSectionProps {
 }
 
 const typeOptions = [
-  { value: "text", content: "Текст" },
-  { value: "number", content: "Число" },
-  { value: "date", content: "Дата" },
-  { value: "select", content: "Список" },
-  { value: "checkbox", content: "Да/Нет" },
-  { value: "file", content: "Файл" },
-  { value: "textarea", content: "Многострочный текст" },
-];
-
-const entityOptions = [
-  { value: "employee", content: "Сотрудники" },
-  { value: "family", content: "Семья" },
-  { value: "documents", content: "Документы" },
-  { value: "organization", content: "Организация" },
+  { value: "text", content: "Text" },
+  { value: "number", content: "Number" },
+  { value: "date", content: "Date" },
+  { value: "select", content: "List" },
+  { value: "checkbox", content: "Yes/No" },
+  { value: "file", content: "File" },
+  { value: "textarea", content: "Multiline text" },
 ];
 
 function splitGroup(raw?: string | null) {
-  if (!raw) return { entity: "employee", group: "Основные" };
+  if (!raw) return { entity: "employee", tab: "Account" };
   if (raw.includes("/")) {
-    const [entity, ...rest] = raw.split("/");
-    const group = rest.join("/") || "Основные";
-    return { entity: entity || "employee", group };
+    const [entity, tab] = raw.split("/");
+    return { entity: entity || "employee", tab: tab || "Account" };
   }
-  return { entity: "employee", group: raw || "Основные" };
+  return { entity: "employee", tab: raw || "Account" };
 }
 
-function formatGroup(entity: string, group: string) {
-  const safeGroup = group.trim() || "Основные";
-  return `${entity}/${safeGroup}`;
+function formatGroup(tab: string) {
+  const safeTab = tab.trim() || "Account";
+  return `employee/${safeTab}`;
 }
 
 export function HrCustomFieldsAdminSection({ fields, entity, onReload }: HrCustomFieldsAdminSectionProps) {
   const [isSaving, setIsSaving] = useState(false);
   const [editableFields, setEditableFields] = useState<HrCustomFieldDefinition[]>(fields);
+  const [tabOptions, setTabOptions] = useState<{ value: string; content: string }[]>([]);
+
+  useEffect(() => {
+    const loadTabs = async () => {
+      const tabList = await getMetaListByKey("profile_tabs");
+      if (!tabList) {
+        setTabOptions([{ value: "Account", content: "Account" }]);
+        return;
+      }
+      const items = await listMetaListItems(tabList.id);
+      const opts = items
+        .filter((item) => item.isActive !== false)
+        .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+        .map((item) => ({ value: item.code || item.title, content: item.title }));
+      setTabOptions(opts.length ? opts : [{ value: "Account", content: "Account" }]);
+    };
+    loadTabs().catch(() => setTabOptions([{ value: "Account", content: "Account" }]));
+  }, []);
 
   const filtered = useMemo(() => {
     const withEntity = fields.filter((field) => splitGroup(field.group).entity === entity);
     return withEntity.sort((a, b) => {
-      const group = splitGroup(a.group).group.localeCompare(splitGroup(b.group).group);
-      if (group !== 0) return group;
+      const aParts = splitGroup(a.group);
+      const bParts = splitGroup(b.group);
+      const tabCompare = aParts.tab.localeCompare(bParts.tab);
+      if (tabCompare !== 0) return tabCompare;
       if (a.order !== b.order) return a.order - b.order;
       return a.label.localeCompare(b.label);
     });
@@ -110,7 +123,7 @@ export function HrCustomFieldsAdminSection({ fields, entity, onReload }: HrCusto
   }
 
   if (editableFields.length === 0) {
-    return <div className="text-sm text-muted-foreground italic">Поля не настроены.</div>;
+    return <div className="text-sm text-muted-foreground italic">No fields configured.</div>;
   }
 
   return (
@@ -123,23 +136,27 @@ export function HrCustomFieldsAdminSection({ fields, entity, onReload }: HrCusto
             <div className="flex flex-wrap items-center gap-4">
               <div className="text-sm font-semibold">{field.label}</div>
               <div className="text-xs text-muted-foreground">key: {field.key}</div>
-              <div className="text-xs text-muted-foreground">тип: {field.type}</div>
-              <div className="text-xs text-muted-foreground">раздел: {parts.group}</div>
-              {field.required && <div className="text-xs text-amber-500">обязательное</div>}
-              {isLocked && <div className="text-xs text-emerald-400">системное</div>}
-              {!field.isActive && <div className="text-xs text-muted-foreground">неактивно</div>}
+              <div className="text-xs text-muted-foreground">type: {field.type}</div>
+              <div className="text-xs text-muted-foreground">tab: {parts.tab}</div>
+              {field.required && <div className="text-xs text-amber-500">required</div>}
+              {isLocked ? (
+                <div className="text-xs text-emerald-400">system</div>
+              ) : (
+                <div className="text-xs text-muted-foreground">user</div>
+              )}
+              {!field.isActive && <div className="text-xs text-muted-foreground">inactive</div>}
             </div>
 
             <div className="mt-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                 <TextInput
-                  label="Название"
+                  label="Label"
                   value={field.label}
                   onUpdate={(v) => updateField(field.id, { label: v })}
                   size="l"
                   disabled={isLocked}
                 />
                 <Select
-                  label="Тип"
+                  label="Type"
                   value={[field.type]}
                   onUpdate={(v) => updateField(field.id, { type: (v[0] ?? "text") as HrCustomFieldType })}
                   options={typeOptions}
@@ -148,23 +165,16 @@ export function HrCustomFieldsAdminSection({ fields, entity, onReload }: HrCusto
                   disabled={isLocked}
                 />
                 <Select
-                  label="Сущность"
-                  value={[parts.entity]}
-                  onUpdate={(v) => updateField(field.id, { group: formatGroup(v[0] ?? parts.entity, parts.group) })}
-                  options={entityOptions}
+                  label="Tab"
+                  value={[parts.tab]}
+                  onUpdate={(v) => updateField(field.id, { group: formatGroup(v[0] ?? parts.tab) })}
+                  options={tabOptions}
                   size="l"
                   width="max"
                   disabled={isLocked}
                 />
                 <TextInput
-                  label="Раздел"
-                  value={parts.group}
-                  onUpdate={(v) => updateField(field.id, { group: formatGroup(parts.entity, v) })}
-                  size="l"
-                  disabled={isLocked}
-                />
-                <TextInput
-                  label="Порядок"
+                  label="Sort order"
                   value={String(field.order)}
                   onUpdate={(v) => updateField(field.id, { order: Number(v || 0) })}
                   size="l"
@@ -172,7 +182,7 @@ export function HrCustomFieldsAdminSection({ fields, entity, onReload }: HrCusto
                   disabled={isLocked}
                 />
                 <TextInput
-                  label="Макс. длина"
+                  label="Max length"
                   value={field.maxLength == null ? "" : String(field.maxLength)}
                   onUpdate={(v) => updateField(field.id, { maxLength: v ? Number(v) : null })}
                   size="l"
@@ -180,7 +190,7 @@ export function HrCustomFieldsAdminSection({ fields, entity, onReload }: HrCusto
                   disabled={isLocked}
                 />
                 <TextInput
-                  label="Мин. длина"
+                  label="Min length"
                   value={field.minLength == null ? "" : String(field.minLength)}
                   onUpdate={(v) => updateField(field.id, { minLength: v ? Number(v) : null })}
                   size="l"
@@ -195,7 +205,7 @@ export function HrCustomFieldsAdminSection({ fields, entity, onReload }: HrCusto
                   disabled={isLocked}
                 />
                 <TextInput
-                  label="Паттерн"
+                  label="Pattern"
                   value={field.pattern ?? ""}
                   onUpdate={(v) => updateField(field.id, { pattern: v })}
                   size="l"
@@ -214,7 +224,7 @@ export function HrCustomFieldsAdminSection({ fields, entity, onReload }: HrCusto
                     onCheckedChange={(checked) => updateField(field.id, { required: checked })}
                     disabled={isLocked}
                   />
-                  <div className="text-sm text-muted-foreground">Обязательное</div>
+                  <div className="text-sm text-muted-foreground">Required</div>
                 </div>
                 <div className="flex items-center gap-3">
                   <Switch
@@ -222,17 +232,17 @@ export function HrCustomFieldsAdminSection({ fields, entity, onReload }: HrCusto
                     onCheckedChange={(checked) => updateField(field.id, { isActive: checked })}
                     disabled={isLocked}
                   />
-                  <div className="text-sm text-muted-foreground">Активно</div>
+                  <div className="text-sm text-muted-foreground">Active</div>
                 </div>
             </div>
 
             <div className="mt-4 flex justify-end gap-2">
               <Button view="outlined" size="m" onClick={() => handleSaveEdit(field)} loading={isSaving}>
-                Сохранить
+                Save
               </Button>
               {!isLocked && (
                 <Button view="flat-danger" size="m" onClick={() => handleDelete(field.id)} loading={isSaving}>
-                  Удалить
+                  Delete
                 </Button>
               )}
             </div>

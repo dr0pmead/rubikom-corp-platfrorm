@@ -1,0 +1,13 @@
+{
+  "group_hr": "HR",
+  "group_admin": "Администрирование",
+  "hr_employees": "Сотрудники",
+  "hr_fields": "Реестр полей",
+  "hr_structure": "Оргструктура",
+  "admin_access": "Права доступа",
+  "admin_lists": "Списки",
+  "admin_integrations": "Интеграции",
+  "admin_loyalty": "Лояльность",
+  "collapse_menu": "Свернуть меню",
+  "expand_menu": "Развернуть меню"
+}

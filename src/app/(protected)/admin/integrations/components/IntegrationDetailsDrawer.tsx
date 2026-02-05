@@ -2,7 +2,7 @@
 
 import { RightDrawer } from "@/components/fields/RightDrawer";
 import type { IntegrationItem } from "../models/integration.types";
-import { IntegrationDetailsPanel } from "./IntegrationDetailsPanel";
+import { IntegrationDetailsPanel, IntegrationDraft } from "./IntegrationDetailsPanel";
 
 interface IntegrationDetailsDrawerProps {
   open: boolean;
@@ -11,6 +11,18 @@ interface IntegrationDetailsDrawerProps {
 }
 
 export function IntegrationDetailsDrawer({ open, integration, onClose }: IntegrationDetailsDrawerProps) {
+  const draft: IntegrationDraft | null = integration
+    ? {
+        name: integration.title,
+        description: integration.description ?? "",
+        accessLevel: integration.accessLevel ?? "limited",
+        isDiscountPartner: Boolean(integration.isDiscountPartner),
+        discountPartner: integration.discountPartner ?? null,
+        profileFields: integration.profileFields ?? [],
+        metadata: integration.metadata ?? {},
+      }
+    : null;
+
   return (
     <RightDrawer
       open={open}
@@ -18,7 +30,7 @@ export function IntegrationDetailsDrawer({ open, integration, onClose }: Integra
       title={integration?.title ?? "Интеграция"}
       subtitle="Интеграция"
     >
-      <IntegrationDetailsPanel active={open} integration={integration} />
+      {draft && <IntegrationDetailsPanel draft={draft} onUpdate={() => {}} />}
     </RightDrawer>
   );
 }

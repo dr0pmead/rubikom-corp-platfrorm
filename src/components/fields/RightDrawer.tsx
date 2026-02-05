@@ -29,7 +29,7 @@ export function RightDrawer({ open, title, subtitle, onClose, children }: RightD
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.2 }}
-                className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px]"
+                className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm"
               />
             </DialogPrimitive.Overlay>
             <DialogPrimitive.Content asChild>

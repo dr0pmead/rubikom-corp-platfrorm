@@ -1,10 +1,10 @@
-﻿"use client";
+"use client";
 
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import React, { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Button, Select, TextInput } from "@gravity-ui/uikit";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { AccessGate } from "@/components/auth/AccessGate";
 import { Permissions } from "@/lib/access/permissions";
 import { useAuthStore } from "@/lib/auth/store";
@@ -30,6 +30,8 @@ import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { Xmark } from "@gravity-ui/icons";
 import { Icon } from "@gravity-ui/uikit";
+import { MultiValueInput } from "@/components/rplus-ui/MultiValueInput";
+import { parseHrFieldOptions, serializeHrFieldOptions, type HrFieldOptions } from "@/lib/hr/fieldOptions";
 
 const entityOptions = [
   { value: "employee", label: "Сотрудники" },
@@ -59,18 +61,20 @@ const typeLabels: Record<string, string> = {
 };
 
 function splitGroup(raw?: string | null) {
-  if (!raw) return { entity: "employee", group: "Основные" };
+  if (!raw) return { entity: "employee", tab: "Профиль", section: "Основные" };
   if (raw.includes("/")) {
-    const [entity, ...rest] = raw.split("/");
-    const group = rest.join("/") || "Основные";
-    return { entity: entity || "employee", group };
+    const [entity, tab, ...rest] = raw.split("/");
+    if (!tab) return { entity: entity || "employee", tab: "Профиль", section: "Основные" };
+    const section = rest.join("/") || "Основные";
+    return { entity: entity || "employee", tab, section };
   }
-  return { entity: "employee", group: raw || "Основные" };
+  return { entity: "employee", tab: "Профиль", section: raw || "Основные" };
 }
 
-function formatGroup(entity: string, group: string) {
-  const safeGroup = group.trim() || "Основные";
-  return `${entity}/${safeGroup}`;
+function formatGroup(entity: string, tab: string, section: string) {
+  const safeTab = tab.trim() || "Профиль";
+  const safeSection = section.trim() || "Основные";
+  return `${entity}/${safeTab}/${safeSection}`;
 }
 
 function getEntityLabel(entity: string) {
@@ -90,20 +94,24 @@ export default function HrFieldsPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [selectedField, setSelectedField] = useState<HrCustomFieldDefinition | null>(null);
-  const [editField, setEditField] = useState<(HrCustomFieldDefinition & { entity: string; groupName: string }) | null>(null);
+  const [editField, setEditField] = useState<
+    (HrCustomFieldDefinition & { entity: string; tabName: string; sectionName: string; options: HrFieldOptions }) | null
+  >(null);
   const [saving, setSaving] = useState(false);
-  const [draft, setDraft] = useState<HrCustomFieldDefinitionInput & { entity: string; groupName: string }>(
+  const [draft, setDraft] = useState<HrCustomFieldDefinitionInput & { entity: string; tabName: string; sectionName: string; options: HrFieldOptions }>(
     {
       key: "",
       label: "",
       type: "text",
       required: false,
       group: "Основные",
-      groupName: "Основные",
+      tabName: "Профиль",
+      sectionName: "Основные",
       entity: "employee",
       order: 0,
       isActive: true,
       optionsJson: null,
+      options: { showInCreate: true, showInEdit: true },
     },
   );
 
@@ -130,8 +138,12 @@ export default function HrFieldsPage() {
     return fields
       .filter((field) => splitGroup(field.group).entity === activeEntity)
       .sort((a, b) => {
-        const group = splitGroup(a.group).group.localeCompare(splitGroup(b.group).group);
-        if (group !== 0) return group;
+        const aParts = splitGroup(a.group);
+        const bParts = splitGroup(b.group);
+        const tabCompare = aParts.tab.localeCompare(bParts.tab);
+        if (tabCompare !== 0) return tabCompare;
+        const sectionCompare = aParts.section.localeCompare(bParts.section);
+        if (sectionCompare !== 0) return sectionCompare;
         if (a.order !== b.order) return a.order - b.order;
         return a.label.localeCompare(b.label);
       });
@@ -143,8 +155,22 @@ export default function HrFieldsPage() {
       return;
     }
     const parts = splitGroup(selectedField.group);
-    setEditField({ ...selectedField, entity: parts.entity, groupName: parts.group });
+    setEditField({
+      ...selectedField,
+      entity: parts.entity,
+      tabName: parts.tab,
+      sectionName: parts.section,
+      options: parseHrFieldOptions(selectedField.optionsJson),
+    });
   }, [selectedField]);
+
+  const updateDraftOptions = (patch: Partial<HrFieldOptions>) => {
+    setDraft((prev) => ({ ...prev, options: { ...prev.options, ...patch } }));
+  };
+
+  const updateEditOptions = (patch: Partial<HrFieldOptions>) => {
+    setEditField((prev) => (prev ? { ...prev, options: { ...prev.options, ...patch } } : prev));
+  };
 
   async function handleCreate() {
     if (!draft.key.trim() || !draft.label.trim()) {
@@ -153,19 +179,20 @@ export default function HrFieldsPage() {
     }
     setSaving(true);
     try {
+      const optionsJson = serializeHrFieldOptions(draft.options);
       const payload: HrCustomFieldDefinitionInput = {
         key: draft.key.trim(),
         label: draft.label.trim(),
         type: draft.type,
         required: draft.required,
-        group: formatGroup(draft.entity, draft.groupName),
+        group: formatGroup(draft.entity, draft.tabName, draft.sectionName),
         order: draft.order,
         isActive: draft.isActive,
         minLength: draft.minLength ?? null,
         maxLength: draft.maxLength ?? null,
         pattern: draft.pattern ?? null,
         placeholder: draft.placeholder ?? null,
-        optionsJson: draft.optionsJson ?? null,
+        optionsJson,
       };
       const res = await createHrCustomField(payload);
       if (!res.ok) {
@@ -180,11 +207,13 @@ export default function HrFieldsPage() {
         type: "text",
         required: false,
         group: "Основные",
-        groupName: "Основные",
+        tabName: "Профиль",
+        sectionName: "Основные",
         entity: activeEntity,
         order: 0,
         isActive: true,
         optionsJson: null,
+        options: { showInCreate: true, showInEdit: true },
       });
       await loadFields();
     } finally {
@@ -200,18 +229,19 @@ export default function HrFieldsPage() {
     }
     setSaving(true);
     try {
+      const optionsJson = serializeHrFieldOptions(editField.options);
       const res = await updateHrCustomField(editField.id, {
         label: editField.label,
         type: editField.type,
         required: editField.required,
-        group: formatGroup(editField.entity, editField.groupName),
+        group: formatGroup(editField.entity, editField.tabName, editField.sectionName),
         order: editField.order,
         isActive: editField.isActive,
         minLength: editField.minLength ?? null,
         maxLength: editField.maxLength ?? null,
         pattern: editField.pattern ?? null,
         placeholder: editField.placeholder ?? null,
-        optionsJson: editField.optionsJson ?? null,
+        optionsJson,
       });
       if (!res.ok) {
         toast.error(res.error);
@@ -256,9 +286,9 @@ export default function HrFieldsPage() {
       <div className="p-6 space-y-6 h-full overflow-y-auto">
         <div className="flex items-start justify-between">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight">HR — Реестр полей</h1>
+            <h1 className="text-2xl font-semibold tracking-tight">Поля профиля</h1>
             <p className="text-sm text-muted-foreground mt-1">
-              Табличный список по сущностям. Редактирование — в панели справа.
+              Единый реестр полей и вкладок для профилей сотрудников, семьи, документов и организации.
             </p>
           </div>
           <div className="flex items-center gap-3">
@@ -299,7 +329,8 @@ export default function HrFieldsPage() {
                   <th className="px-5 py-3 w-[28%]">Название</th>
                   <th className="px-5 py-3 w-[18%]">Key</th>
                   <th className="px-5 py-3 w-[12%]">Тип</th>
-                  <th className="px-5 py-3 w-[18%]">Раздел</th>
+                  <th className="px-5 py-3 w-[14%]">Вкладка</th>
+                  <th className="px-5 py-3 w-[14%]">Раздел</th>
                   <th className="px-5 py-3 w-[12%]">Статус</th>
                   <th className="px-5 py-3 w-[12%]">Сущность</th>
                 </tr>
@@ -316,9 +347,13 @@ export default function HrFieldsPage() {
                       <td className="px-5 py-3">
                         <div className="font-medium text-foreground flex items-center gap-2">
                           {field.label}
-                          {field.isSystem && (
+                          {field.isSystem ? (
                             <span className="text-[10px] px-2 py-0.5 rounded-full bg-muted/40 text-muted-foreground border border-border/60">
                               системное
+                            </span>
+                          ) : (
+                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-muted/20 text-muted-foreground border border-border/50">
+                              пользовательское
                             </span>
                           )}
                         </div>
@@ -326,7 +361,8 @@ export default function HrFieldsPage() {
                       </td>
                       <td className="px-5 py-3 text-xs text-muted-foreground font-mono">{field.key}</td>
                       <td className="px-5 py-3 text-xs text-muted-foreground">{typeLabels[field.type] ?? field.type}</td>
-                      <td className="px-5 py-3 text-xs text-muted-foreground">{parts.group}</td>
+                      <td className="px-5 py-3 text-xs text-muted-foreground">{parts.tab}</td>
+                      <td className="px-5 py-3 text-xs text-muted-foreground">{parts.section}</td>
                       <td className="px-5 py-3">
                         <div className="flex flex-wrap gap-1 text-[11px]">
                           {field.required && (
@@ -350,7 +386,7 @@ export default function HrFieldsPage() {
                 })}
                 {filteredFields.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="px-5 py-8 text-sm text-muted-foreground text-center">
+                    <td colSpan={7} className="px-5 py-8 text-sm text-muted-foreground text-center">
                       Поля не настроены.
                     </td>
                   </tr>
@@ -371,7 +407,7 @@ export default function HrFieldsPage() {
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
                   transition={{ duration: 0.2 }}
-                  className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px]"
+                  className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm"
                 />
               </DialogPrimitive.Overlay>
               <DialogPrimitive.Content asChild>
@@ -411,9 +447,17 @@ export default function HrFieldsPage() {
                         disabled={!canManage || editField.isSystem}
                       />
                       <TextInput
+                        label="Вкладка"
+                        value={editField.tabName}
+                        onUpdate={(v) => setEditField({ ...editField, tabName: v })}
+                        placeholder="Профиль"
+                        size="l"
+                        disabled={!canManage || editField.isSystem}
+                      />
+                      <TextInput
                         label="Раздел"
-                        value={editField.groupName}
-                        onUpdate={(v) => setEditField({ ...editField, groupName: v })}
+                        value={editField.sectionName}
+                        onUpdate={(v) => setEditField({ ...editField, sectionName: v })}
                         placeholder="Основные"
                         size="l"
                         disabled={!canManage || editField.isSystem}
@@ -473,17 +517,22 @@ export default function HrFieldsPage() {
                         size="l"
                         disabled={!canManage || editField.isSystem}
                       />
-                      <TextInput
-                        label="Options JSON"
-                        value={editField.optionsJson ?? ""}
-                        onUpdate={(v) => setEditField({ ...editField, optionsJson: v })}
-                        size="l"
-                        placeholder='["A","B"]'
-                        disabled={!canManage || editField.isSystem}
-                      />
+                      {editField.type === "select" && (
+                        <div className="md:col-span-2">
+                          <label className="block text-[13px] font-medium text-muted-foreground mb-1.5 ml-1">
+                            Значения списка
+                          </label>
+                          <MultiValueInput
+                            values={(editField.options.options as Array<string | number>) ?? []}
+                            onChange={(next) => updateEditOptions({ options: next })}
+                            disabled={!canManage || editField.isSystem}
+                            placeholder="Добавить значение"
+                          />
+                        </div>
+                      )}
                     </div>
 
-                    <div className="flex items-center gap-6">
+                    <div className="flex flex-wrap items-center gap-6">
                       <div className="flex items-center gap-3">
                         <Switch
                           checked={editField.required}
@@ -499,6 +548,56 @@ export default function HrFieldsPage() {
                           disabled={!canManage || editField.isSystem}
                         />
                         <div className="text-sm text-muted-foreground">Активно</div>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <Switch
+                          checked={editField.options.showInCreate !== false}
+                          onCheckedChange={(checked) => updateEditOptions({ showInCreate: checked })}
+                          disabled={!canManage || editField.isSystem}
+                        />
+                        <div className="text-sm text-muted-foreground">Показывать при создании</div>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <Switch
+                          checked={editField.options.showInEdit !== false}
+                          onCheckedChange={(checked) => updateEditOptions({ showInEdit: checked })}
+                          disabled={!canManage || editField.isSystem}
+                        />
+                        <div className="text-sm text-muted-foreground">Показывать при редактировании</div>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <Switch
+                          checked={Boolean(editField.options.readOnlyCreate)}
+                          onCheckedChange={(checked) => updateEditOptions({ readOnlyCreate: checked })}
+                          disabled={!canManage || editField.isSystem}
+                        />
+                        <div className="text-sm text-muted-foreground">Только чтение (создание)</div>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <Switch
+                          checked={Boolean(editField.options.readOnlyEdit)}
+                          onCheckedChange={(checked) => updateEditOptions({ readOnlyEdit: checked })}
+                          disabled={!canManage || editField.isSystem}
+                        />
+                        <div className="text-sm text-muted-foreground">Только чтение (редактирование)</div>
+                      </div>
+                      {(editField.type === "select" || editField.type === "file") && (
+                        <div className="flex items-center gap-3">
+                          <Switch
+                            checked={Boolean(editField.options.multiple)}
+                            onCheckedChange={(checked) => updateEditOptions({ multiple: checked })}
+                            disabled={!canManage || editField.isSystem}
+                          />
+                          <div className="text-sm text-muted-foreground">Множественное значение</div>
+                        </div>
+                      )}
+                      <div className="flex items-center gap-3">
+                        <Switch
+                          checked={Boolean(editField.options.inLink)}
+                          onCheckedChange={(checked) => updateEditOptions({ inLink: checked })}
+                          disabled={!canManage || editField.isSystem}
+                        />
+                        <div className="text-sm text-muted-foreground">В ссылке элемента</div>
                       </div>
                     </div>
 
@@ -537,7 +636,7 @@ export default function HrFieldsPage() {
             <MotionDialogHeader className="space-y-1">
               <MotionDialogTitle className="text-xl font-bold tracking-tight">Новое поле</MotionDialogTitle>
               <MotionDialogDescription className="text-sm text-muted-foreground/80">
-                Укажите сущность, раздел и правила валидации. Поле появится сразу после сохранения.
+                Укажите сущность, вкладку, раздел и правила валидации. Поле появится сразу после сохранения.
               </MotionDialogDescription>
             </MotionDialogHeader>
           </div>
@@ -553,9 +652,16 @@ export default function HrFieldsPage() {
                 width="max"
               />
               <TextInput
+                label="Вкладка"
+                value={draft.tabName}
+                onUpdate={(v) => setDraft({ ...draft, tabName: v })}
+                placeholder="Профиль"
+                size="l"
+              />
+              <TextInput
                 label="Раздел"
-                value={draft.groupName}
-                onUpdate={(v) => setDraft({ ...draft, groupName: v })}
+                value={draft.sectionName}
+                onUpdate={(v) => setDraft({ ...draft, sectionName: v })}
                 placeholder="Основные"
                 size="l"
               />
@@ -614,16 +720,21 @@ export default function HrFieldsPage() {
                 onUpdate={(v) => setDraft({ ...draft, pattern: v })}
                 size="l"
               />
-              <TextInput
-                label="Options JSON"
-                value={draft.optionsJson ?? ""}
-                onUpdate={(v) => setDraft({ ...draft, optionsJson: v })}
-                size="l"
-                placeholder='["A","B"]'
-              />
+              {draft.type === "select" && (
+                <div className="md:col-span-2">
+                  <label className="block text-[13px] font-medium text-muted-foreground mb-1.5 ml-1">
+                    Значения списка
+                  </label>
+                  <MultiValueInput
+                    values={(draft.options.options as Array<string | number>) ?? []}
+                    onChange={(next) => updateDraftOptions({ options: next })}
+                    placeholder="Добавить значение"
+                  />
+                </div>
+              )}
             </div>
 
-            <div className="flex items-center gap-6">
+            <div className="flex flex-wrap items-center gap-6">
               <div className="flex items-center gap-3">
                 <Switch checked={draft.required} onCheckedChange={(checked) => setDraft({ ...draft, required: checked })} />
                 <div className="text-sm text-muted-foreground">Обязательное</div>
@@ -631,6 +742,50 @@ export default function HrFieldsPage() {
               <div className="flex items-center gap-3">
                 <Switch checked={draft.isActive} onCheckedChange={(checked) => setDraft({ ...draft, isActive: checked })} />
                 <div className="text-sm text-muted-foreground">Активно</div>
+              </div>
+              <div className="flex items-center gap-3">
+                <Switch
+                  checked={draft.options.showInCreate !== false}
+                  onCheckedChange={(checked) => updateDraftOptions({ showInCreate: checked })}
+                />
+                <div className="text-sm text-muted-foreground">Показывать при создании</div>
+              </div>
+              <div className="flex items-center gap-3">
+                <Switch
+                  checked={draft.options.showInEdit !== false}
+                  onCheckedChange={(checked) => updateDraftOptions({ showInEdit: checked })}
+                />
+                <div className="text-sm text-muted-foreground">Показывать при редактировании</div>
+              </div>
+              <div className="flex items-center gap-3">
+                <Switch
+                  checked={Boolean(draft.options.readOnlyCreate)}
+                  onCheckedChange={(checked) => updateDraftOptions({ readOnlyCreate: checked })}
+                />
+                <div className="text-sm text-muted-foreground">Только чтение (создание)</div>
+              </div>
+              <div className="flex items-center gap-3">
+                <Switch
+                  checked={Boolean(draft.options.readOnlyEdit)}
+                  onCheckedChange={(checked) => updateDraftOptions({ readOnlyEdit: checked })}
+                />
+                <div className="text-sm text-muted-foreground">Только чтение (редактирование)</div>
+              </div>
+              {(draft.type === "select" || draft.type === "file") && (
+                <div className="flex items-center gap-3">
+                  <Switch
+                    checked={Boolean(draft.options.multiple)}
+                    onCheckedChange={(checked) => updateDraftOptions({ multiple: checked })}
+                  />
+                  <div className="text-sm text-muted-foreground">Множественное значение</div>
+                </div>
+              )}
+              <div className="flex items-center gap-3">
+                <Switch
+                  checked={Boolean(draft.options.inLink)}
+                  onCheckedChange={(checked) => updateDraftOptions({ inLink: checked })}
+                />
+                <div className="text-sm text-muted-foreground">В ссылке элемента</div>
               </div>
             </div>
           </div>

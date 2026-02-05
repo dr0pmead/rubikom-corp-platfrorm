@@ -37,6 +37,10 @@ export function markLoaded() {
   setState({ loaded: true });
 }
 
+export function getAuthState() {
+  return state;
+}
+
 export function useAuthStore<T>(selector: (s: AuthState) => T): T {
   return useSyncExternalStore(
     (listener) => {

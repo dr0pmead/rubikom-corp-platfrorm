@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Copy, Check, FileArrowDown } from "@gravity-ui/icons";
 import { Icon } from "@gravity-ui/uikit";
 import {

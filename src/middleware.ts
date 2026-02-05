@@ -43,6 +43,11 @@ function splitSetCookie(headerValue: string): string[] {
   return headerValue.split(/,(?=\s*[^;=\s]+=[^;]*)/g).map((x) => x.trim()).filter(Boolean);
 }
 
+function isMobileUserAgent(value: string | null): boolean {
+  if (!value) return false;
+  return /(android|iphone|ipad|ipod|mobile|windows phone|mobi)/i.test(value);
+}
+
 async function tryRefresh(req: NextRequest): Promise<string[] | null> {
   const apiOrigin = getApiOrigin(req);
   if (!apiOrigin) return null;
@@ -78,50 +83,125 @@ async function tryRefresh(req: NextRequest): Promise<string[] | null> {
   }
 }
 
+// ... imports
+
+// Add imports for i18n (inline consts to avoid import issues in edge runtime if config imports node stuff)
+const DEFAULT_LANG = 'ru';
+const SUPPORTED_LANGS = ['ru', 'en'];
+const LANG_COOKIE = 'NEXT_LOCALE';
+
+function getLocale(req: NextRequest): string {
+  // 1. Check cookie
+  const cookie = req.cookies.get(LANG_COOKIE)?.value;
+  if (cookie && SUPPORTED_LANGS.includes(cookie)) return cookie;
+
+  // 2. Check header
+  const acceptLang = req.headers.get("accept-language");
+  // Simple check: if starts with 'en', use en.
+  if (acceptLang?.startsWith("en")) return "en";
+
+  return DEFAULT_LANG;
+}
+
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
-  if (isPublicPath(pathname)) return NextResponse.next();
+  const isRoot = pathname === "/";
+  const isMobile = isMobileUserAgent(req.headers.get("user-agent"));
+  const isMobilePath = pathname === "/mobile";
+  const targetPath = isRoot ? (isMobile ? "/mobile" : "/dashboard") : pathname;
+  const targetUrl = req.nextUrl.clone();
+  targetUrl.pathname = targetPath;
 
-  const accessToken =
-    req.cookies.get("accessToken")?.value ||
-    req.cookies.get("access_token")?.value ||
-    "";
+  // Skip public assets/api/next internals
+  if (!isPublicPath(pathname)) {
+    // Auth Checks Logic (Preserve existing)
+    const accessToken =
+      req.cookies.get("accessToken")?.value ||
+      req.cookies.get("access_token")?.value ||
+      "";
 
-  if (accessToken) return NextResponse.next();
+    if (!accessToken) {
+      const refreshToken =
+        req.cookies.get("refreshToken")?.value ||
+        req.cookies.get("refresh_token")?.value ||
+        "";
 
-  const refreshToken =
-    req.cookies.get("refreshToken")?.value ||
-    req.cookies.get("refresh_token")?.value ||
-    "";
+      if (!refreshToken) {
+        const url = req.nextUrl.clone();
+        url.pathname = "/login";
+        url.searchParams.set("next", targetPath);
+        return NextResponse.redirect(url);
+      }
 
-  if (!refreshToken) {
-    const url = req.nextUrl.clone();
-    url.pathname = "/login";
-    url.searchParams.set("next", pathname);
-    return NextResponse.redirect(url);
+      // Try refresh logic (Preserve existing)
+      const refreshedCookies = await tryRefresh(req);
+      if (
+        refreshedCookies === null ||
+        refreshedCookies.length === 0 ||
+        !refreshedCookies.some((c) => /^access(Token|_token)=/i.test(c.trim()))
+      ) {
+        const url = req.nextUrl.clone();
+        url.pathname = "/login";
+        url.searchParams.set("next", targetPath);
+        return NextResponse.redirect(url);
+      }
+
+      // Refresh handling redirect (Preserve existing)
+      const res =
+        req.method === "GET" || req.method === "HEAD"
+          ? NextResponse.redirect(targetUrl)
+          : NextResponse.next();
+
+      for (const cookie of refreshedCookies) res.headers.append("set-cookie", cookie);
+
+      // ADD I18N COOKIE IF MISSING
+      if (!req.cookies.has(LANG_COOKIE)) {
+        const locale = getLocale(req);
+        res.cookies.set(LANG_COOKIE, locale);
+      }
+
+      return res;
+    }
   }
 
-  const refreshedCookies = await tryRefresh(req);
-  if (
-    refreshedCookies === null ||
-    refreshedCookies.length === 0 ||
-    !refreshedCookies.some((c) => /^access(Token|_token)=/i.test(c.trim()))
-  ) {
+  if (isMobile && !isMobilePath && !isPublicPath(pathname)) {
     const url = req.nextUrl.clone();
-    url.pathname = "/login";
+    url.pathname = "/mobile";
     url.searchParams.set("next", pathname);
-    return NextResponse.redirect(url);
+    const res = NextResponse.redirect(url);
+    if (!req.cookies.has(LANG_COOKIE)) {
+      const locale = getLocale(req);
+      res.cookies.set(LANG_COOKIE, locale);
+    }
+    return res;
   }
 
-  // Middleware runs before Server Components. Cookies set on the middleware response
-  // are NOT visible to the current request in `cookies()` inside layouts/pages.
-  // Redirect once so the next request carries fresh cookies.
-  const res =
-    req.method === "GET" || req.method === "HEAD"
-      ? NextResponse.redirect(req.nextUrl)
-      : NextResponse.next();
+  if (!isMobile && isMobilePath) {
+    const url = req.nextUrl.clone();
+    url.pathname = "/dashboard";
+    const res = NextResponse.redirect(url);
+    if (!req.cookies.has(LANG_COOKIE)) {
+      const locale = getLocale(req);
+      res.cookies.set(LANG_COOKIE, locale);
+    }
+    return res;
+  }
 
-  for (const cookie of refreshedCookies) res.headers.append("set-cookie", cookie);
+  if (isRoot) {
+    const res = NextResponse.redirect(targetUrl);
+    if (!req.cookies.has(LANG_COOKIE)) {
+      const locale = getLocale(req);
+      res.cookies.set(LANG_COOKIE, locale);
+    }
+    return res;
+  }
+
+  // For valid session or public path, ensure locale cookie exists
+  const res = NextResponse.next();
+  if (!req.cookies.has(LANG_COOKIE)) {
+    const locale = getLocale(req);
+    res.cookies.set(LANG_COOKIE, locale);
+  }
   return res;
 }
 

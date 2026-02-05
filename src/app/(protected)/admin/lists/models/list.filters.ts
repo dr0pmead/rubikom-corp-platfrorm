@@ -1,28 +1,30 @@
 ﻿import type { PageFilterItem } from "@/components/rplus-ui/PageFilters";
-import { LIST_CATEGORIES } from "./list.constants";
 
 interface ListFiltersParams {
-  category: string;
-  setCategory: (value: string) => void;
+  source: string;
+  setSource: (value: string) => void;
   onlySync: boolean;
   setOnlySync: (value: boolean) => void;
+  text: (keyset: string, key: string, params?: any) => string;
 }
 
-export function buildListFilters({ category, setCategory, onlySync, setOnlySync }: ListFiltersParams): PageFilterItem[] {
+export function buildListFilters({ source, setSource, onlySync, setOnlySync, text }: ListFiltersParams): PageFilterItem[] {
   return [
     {
-      id: "category",
-      label: "Категория",
-      value: category,
-      onChange: setCategory,
+      id: "source",
+      label: text("lists", "filter_source"),
+      value: source,
+      onChange: setSource,
       options: [
-        { value: "all", label: "Все категории" },
-        ...LIST_CATEGORIES.map((item) => ({ value: item.id, label: item.label })),
+        { value: "all", label: text("lists", "source_all") },
+        { value: "system", label: text("lists", "source_system") },
+        { value: "manual", label: text("lists", "source_manual") },
+        { value: "sync", label: text("lists", "source_sync") },
       ],
     },
     {
       id: "onlySync",
-      label: "Только синхронизируемые",
+      label: text("lists", "filter_synced_only"),
       checked: onlySync,
       onChange: setOnlySync,
     },

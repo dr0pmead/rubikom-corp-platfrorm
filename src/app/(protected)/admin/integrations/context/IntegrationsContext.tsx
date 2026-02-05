@@ -25,6 +25,7 @@ function mapPartnerToIntegration(partner: {
     accessLevel?: IntegrationAccessLevel;
     isActive?: boolean;
     isDiscountPartner?: boolean;
+    discountPartner?: number | null;
     profileFields?: string[];
     metadata?: Record<string, any>;
     createdAt?: string;
@@ -41,6 +42,7 @@ function mapPartnerToIntegration(partner: {
         source: isSystem ? "system" : "manual",
         accessLevel,
         isDiscountPartner: partner.isDiscountPartner ?? false,
+        discountPartner: partner.discountPartner ?? null,
         isActive: partner.isActive ?? true,
         profileFields: partner.profileFields ?? [],
         metadata: partner.metadata ?? {},
@@ -57,6 +59,7 @@ export interface CreateIntegrationPayload {
     description?: string;
     environment: "Live" | "Test";
     isDiscountPartner?: boolean;
+    discountPartner?: number | null;
     accessLevel?: IntegrationAccessLevel;
     createKey?: boolean;
 }
@@ -125,6 +128,7 @@ export function IntegrationsProvider({ children }: { children: ReactNode }) {
             name: payload.name,
             description: payload.description,
             isDiscountPartner: payload.isDiscountPartner ?? false,
+            discountPartner: payload.discountPartner ?? null,
             accessLevel: payload.accessLevel ?? "limited",
         });
 

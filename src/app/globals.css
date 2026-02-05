@@ -94,6 +94,7 @@
     --success: #10B981;
     --destructive: #E6555A;
     --warning: #F59E0B;
+    --info: #3B82F6;
 
     /* Components */
     --card: var(--surface);
@@ -208,6 +209,7 @@
 
     --success: #10B981;
     --destructive: #E6555A;
+    --info: #60A5FA;
 
     /* Gravity UI Dark Overrides (Duplicated for .dark) */
     --g-color-primary: #E6555A !important;
@@ -269,6 +271,34 @@
   body {
     @apply bg-background text-foreground transition-colors duration-300;
     font-feature-settings: "rlig" 1, "calt" 1;
+  }
+
+  /* ─────────────────────────────────────────────────────────────────────────
+     GLOBAL CURSOR RULE: All interactive elements must have pointer cursor
+  ───────────────────────────────────────────────────────────────────────── */
+  button,
+  [role="button"],
+  [type="button"],
+  [type="submit"],
+  [type="reset"],
+  a[href],
+  label[for],
+  select,
+  [tabindex]:not([tabindex="-1"]),
+  [onclick],
+  .cursor-pointer,
+  input[type="checkbox"],
+  input[type="radio"],
+  input[type="file"],
+  summary {
+    cursor: pointer;
+  }
+
+  /* Disabled elements should have default cursor */
+  [disabled],
+  [aria-disabled="true"],
+  .disabled {
+    cursor: default;
   }
 
   /* BUTTON-SPECIFIC OVERRIDE - ENABLED ACTION BUTTONS ONLY */
@@ -366,6 +396,22 @@
   }
 
 
+}
+
+@layer components {
+  .rplus-toaster {
+    --toast-gap: 10px;
+  }
+
+  .rplus-toast-shell,
+  [data-sonner-toast].rplus-toast-shell {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 /* Drag overlay animation with bounce effect */

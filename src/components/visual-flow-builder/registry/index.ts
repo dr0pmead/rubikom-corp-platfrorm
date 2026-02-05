@@ -17,6 +17,12 @@ export interface SchemaField {
     required?: boolean;
     default?: any;
     options?: { label: string; value: string | number }[] | string[]; // For 'select'
+    optionsSource?: {
+        type: 'meta_list_items' | 'meta_fields';
+        listKey?: string;
+        entityTypeKey?: string;
+        entityTypeKeys?: string[];
+    };
     placeholder?: string;
     description?: string;
 }
@@ -53,6 +59,10 @@ export interface NodeDefinition {
     settings?: {
         schema?: SettingsSchema;              // Declarative (Preferred)
         component?: React.ComponentType<any>; // Custom (Advanced)
+    };
+    branchSettings?: {
+        schema?: SettingsSchema;
+        component?: React.ComponentType<any>;
     };
 
     // Flow behavior (meta-driven)

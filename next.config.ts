@@ -21,6 +21,7 @@ const nextConfig: NextConfig = {
       react: reactRoot,
       "react/jsx-runtime": path.join(reactRoot, "jsx-runtime.js"),
       "react/jsx-dev-runtime": path.join(reactRoot, "jsx-dev-runtime.js"),
+      "react/compiler-runtime": path.join(reactRoot, "compiler-runtime.js"),
       "react-dom": reactDomRoot,
       "react-dom/client": path.join(reactDomRoot, "client.js"),
       "react-dom/server": path.join(reactDomRoot, "server.node.js"),

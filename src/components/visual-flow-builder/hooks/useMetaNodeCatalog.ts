@@ -26,6 +26,9 @@ type MetaTemplate = {
   settings?: {
     schema?: SettingsSchema;
   };
+  branchSettings?: {
+    schema?: SettingsSchema;
+  };
   advanced?: boolean;
   contexts?: string[];
   version?: number;
@@ -105,6 +108,13 @@ const parseTemplate = (item: MetaListItem): MetaTemplate => {
   }
 };
 
+const decodeUnicode = (value?: string) => {
+  if (!value) return value;
+  return value.replace(/\\u([0-9a-fA-F]{4})/g, (_, hex) =>
+    String.fromCharCode(parseInt(hex, 16))
+  );
+};
+
 const normalizePropType = (raw: string) => raw.replace("?", "").split("|")[0].trim();
 
 const toSchemaFieldType = (raw: string) => {
@@ -137,15 +147,35 @@ const buildSettingsSchema = (requiredProps?: Record<string, string>) => {
     return {
       key,
       type: fieldType,
-      label: key,
+      label: decodeUnicode(key),
       required: !isOptional,
-      placeholder: ["object", "array", "any"].includes(normalized.toLowerCase())
-        ? "JSON"
-        : undefined,
     };
   });
 
   return { fields };
+};
+
+const normalizeSchema = (schema?: SettingsSchema): SettingsSchema | undefined => {
+  if (!schema || !Array.isArray(schema.fields)) return schema;
+
+  return {
+    fields: schema.fields.map((field) => ({
+      ...field,
+      label: decodeUnicode(field.label),
+      placeholder: decodeUnicode(field.placeholder),
+      description: decodeUnicode(field.description),
+      options: Array.isArray(field.options)
+        ? field.options.map((opt) =>
+            typeof opt === "string"
+              ? decodeUnicode(opt)
+              : {
+                  ...opt,
+                  label: decodeUnicode(opt.label),
+                }
+          )
+        : field.options,
+    })),
+  };
 };
 
 const resolveFlow = (template: MetaTemplate) => {
@@ -156,12 +186,13 @@ const resolveFlow = (template: MetaTemplate) => {
     .filter((output) => output !== "next")
     .map((output) => ({
       id: output,
-      label:
+      label: decodeUnicode(
         output === "true"
           ? "\u0414\u0430"
           : output === "false"
             ? "\u041d\u0435\u0442"
-            : output,
+            : output
+      ),
     }));
 
   return {
@@ -174,16 +205,28 @@ const resolveFlow = (template: MetaTemplate) => {
 const buildDefinition = (item: MetaListItem, template: MetaTemplate): NodeDefinition => {
   const category = ((template.category || '').toLowerCase() || (item.code.includes('_switch') ? 'condition' : 'action'));
   const defaults = CATEGORY_DEFAULTS[category] || CATEGORY_DEFAULTS.action;
-  const schema = template.settings?.schema ?? buildSettingsSchema(template.requiredProps);
+  const rawSchema = template.settings?.schema ?? buildSettingsSchema(template.requiredProps);
+  const schema = normalizeSchema(rawSchema);
+  const rawBranchSchema = template.branchSettings?.schema;
+  const branchSchema = normalizeSchema(rawBranchSchema);
   const flow = resolveFlow(template);
+  const decodedFlow = flow?.branches
+    ? {
+        ...flow,
+        branches: flow.branches.map((b) => ({
+          ...b,
+          label: decodeUnicode(b.label),
+        })),
+      }
+    : flow;
   const hasSettings = !!schema;
   const isStartEnd = item.code === "trigger" || item.code === "start" || item.code === "end";
   const canAddBranch = false;
 
   return {
     type: item.code,
-    title: item.title,
-    description: template.description || item.title,
+    title: decodeUnicode(item.title),
+    description: decodeUnicode(template.description || item.title),
     group: mapCategoryToGroup(category),
     icon: defaults.icon,
     color: defaults.color,
@@ -193,7 +236,8 @@ const buildDefinition = (item: MetaListItem, template: MetaTemplate): NodeDefini
     canDrag: isStartEnd ? false : defaults.canDrag,
     hasSettings,
     settings: schema ? { schema } : undefined,
-    flow,
+    branchSettings: branchSchema ? { schema: branchSchema } : undefined,
+    flow: decodedFlow,
     executor: {
       kind:
         category === "trigger"

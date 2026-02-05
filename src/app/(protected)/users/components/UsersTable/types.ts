@@ -20,6 +20,7 @@ export interface UserListItem {
   iin?: string | null;
   organization?: string | null;
   division?: string | null;
+  customFields?: Record<string, any>;
 }
 
 export interface UsersListResponse {

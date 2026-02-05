@@ -1,24 +1,27 @@
-﻿"use client";
+"use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Button, Icon, TextInput } from "@gravity-ui/uikit";
+import { Button, Icon } from "@gravity-ui/uikit";
 import { ArrowRotateRight } from "@gravity-ui/icons";
 import type { UserListItem } from "../UsersTable/types";
 import { useAuthStore } from "@/lib/auth/store";
 import { usePermission } from "@/hooks/usePermission";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   getHrProfile,
   getHrUserCustomFields,
   type HrCustomFieldDefinition,
+  upsertHrProfile,
   upsertHrUserCustomFields,
 } from "@/lib/hr/api";
 import { LockCard } from "./LockCard";
 import { FieldProfileSection } from "@/components/fields/FieldProfileSection";
 import { AccessGate } from "@/components/auth/AccessGate";
 import { Permissions } from "@/lib/access/permissions";
-import { UserEditForm } from "./UserEditForm";
-import { changePassword } from "@/lib/users/api";
+import { changePassword, updateUser } from "@/lib/users/api";
+import { parseHrFieldOptions } from "@/lib/hr/fieldOptions";
+import type { UpsertHrProfileRequest } from "@/lib/hr/api/types";
+import type { UpdateUserRequest } from "@/lib/users/api/types";
 import {
   MotionDialog,
   MotionDialogContent,
@@ -51,6 +54,40 @@ export function UserHrTab({
   const [passwordSaving, setPasswordSaving] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
 
+  function getNestedValue(obj: unknown, path?: string) {
+    if (!obj || !path) return undefined;
+    return path.split(".").reduce((acc: any, key) => (acc == null ? undefined : acc[key]), obj as any);
+  }
+
+  function isHrProfileTarget(target?: string | null) {
+    if (!target) return false;
+    const normalized = target.toLowerCase();
+    return normalized === "hr.profile" || normalized === "profile" || normalized === "hrprofile";
+  }
+
+  function isUserAccountTarget(target?: string | null) {
+    if (!target) return false;
+    const normalized = target.toLowerCase();
+    return normalized === "users.account" || normalized === "users.create" || normalized === "users.update" || normalized === "users";
+  }
+
+  function getUserAccountValue(path?: string) {
+    if (!path || !user) return undefined;
+    return getNestedValue(user, path);
+  }
+
+  function setNestedValue(target: Record<string, any>, path: string, value: unknown) {
+    const parts = path.split(".").filter(Boolean);
+    if (parts.length === 0) return;
+    let cursor: Record<string, any> = target;
+    for (let i = 0; i < parts.length - 1; i += 1) {
+      const key = parts[i];
+      cursor[key] ??= {};
+      cursor = cursor[key];
+    }
+    cursor[parts[parts.length - 1]] = value;
+  }
+
   async function loadCustomFields(signal?: AbortSignal) {
     if (!user || !canViewHr) return;
     try {
@@ -60,7 +97,8 @@ export function UserHrTab({
       ]);
       if (signal?.aborted) return;
 
-      setCustomFieldDefs(fieldsRes.definitions || []);
+      const definitions = fieldsRes.definitions || [];
+      setCustomFieldDefs(definitions);
 
       const parsed: Record<string, unknown> = {};
       Object.entries(fieldsRes.values || {}).forEach(([key, raw]) => {
@@ -74,8 +112,26 @@ export function UserHrTab({
           parsed[key] = raw;
         }
       });
-      if (profileRes.status === "ok" && profileRes.profile.photoFileId) {
-        parsed.photo = profileRes.profile.photoFileId;
+      if (profileRes.status === "ok") {
+        const profile = profileRes.profile;
+        for (const def of definitions) {
+          const options = parseHrFieldOptions(def.optionsJson);
+          const binding = options.systemBinding;
+          if (!binding || !binding.target) continue;
+          if (isHrProfileTarget(binding.target)) {
+            const value = getNestedValue(profile, binding.path || "");
+            if (value !== undefined) parsed[def.key] = value;
+            continue;
+          }
+          if (isUserAccountTarget(binding.target)) {
+            const value = getUserAccountValue(binding.path);
+            if (value !== undefined) parsed[def.key] = value;
+          }
+        }
+
+        if (profile.photoFileId) {
+          parsed.photo = profile.photoFileId;
+        }
       }
       setCustomFieldValues(parsed);
     } catch (e) {
@@ -100,10 +156,48 @@ export function UserHrTab({
     if (!user || !canEditHr) return;
     setCustomFieldsSaving(true);
     try {
-      const res = await upsertHrUserCustomFields(user.userId, items);
-      if (!res.ok) {
-        toast.error(res.error);
-        return;
+      const profilePatch: UpsertHrProfileRequest = {};
+      const userPatch: UpdateUserRequest = {};
+      const customItems: { fieldKey: string; value: unknown }[] = [];
+
+      for (const item of items) {
+        const definition = customFieldDefs.find((def) => def.key === item.fieldKey);
+        if (!definition) {
+          customItems.push(item);
+          continue;
+        }
+        const options = parseHrFieldOptions(definition.optionsJson);
+        const binding = options.systemBinding;
+        const target = binding?.target?.toLowerCase();
+        if (binding?.path && isHrProfileTarget(binding.target)) {
+          setNestedValue(profilePatch as Record<string, any>, binding.path, item.value);
+          continue;
+        }
+        if (binding?.path && isUserAccountTarget(binding.target)) {
+          setNestedValue(userPatch as Record<string, any>, binding.path, item.value);
+          continue;
+        }
+        customItems.push(item);
+      }
+
+      if (Object.keys(userPatch).length > 0) {
+        await updateUser(user.userId, userPatch);
+      }
+
+      if (Object.keys(profilePatch).length > 0) {
+        const profileRes = await upsertHrProfile(user.userId, profilePatch);
+        if (!profileRes.ok) {
+          toast.error(profileRes.error);
+          return;
+        }
+      }
+
+      if (customItems.length > 0) {
+        const res = await upsertHrUserCustomFields(user.userId, customItems);
+        if (!res.ok) {
+          toast.error(res.error);
+          return;
+        }
       }
       toast.success("Данные профиля сохранены");
       await loadCustomFields();
@@ -167,12 +261,6 @@ export function UserHrTab({
         </div>
 
         <div className="flex-1 overflow-y-auto custom-scrollbar p-6">
-          {isRoot && (
-            <div className="mb-10 space-y-6">
-              <UserEditForm user={user} canManageUsers={true} isViewingSelf={false} />
-            </div>
-          )}
-
           <FieldProfileSection
             userId={user.userId}
             definitions={customFieldDefs}

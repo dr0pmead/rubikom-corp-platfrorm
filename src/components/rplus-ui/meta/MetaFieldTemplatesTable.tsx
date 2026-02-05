@@ -22,6 +22,7 @@ export interface MetaFieldRow {
   constraints?: Record<string, any> | null;
   isSystem?: boolean;
   isAdvanced?: boolean;
+  showInProfile?: boolean;
 }
 
 interface MetaFieldTemplatesTableProps {
@@ -109,6 +110,26 @@ export function MetaFieldTemplatesTable({
             </div>
           )
         },
+        // Show in Profile Toggle
+        {
+          type: "custom",
+          align: "center",
+          content: isEditable ? (
+            <div className="flex justify-center">
+              <Switch
+                checked={row.showInProfile ?? true} // Default true
+                onUpdate={(val) => onRowChange(index, { showInProfile: val })}
+                title="Показывать в профиле"
+              />
+            </div>
+          ) : (
+            <div className="flex justify-center">
+              {(row.showInProfile ?? true) && (
+                <div className="w-1.5 h-1.5 rounded-full bg-blue-500" title="В профиле" />
+              )}
+            </div>
+          )
+        },
         // Advanced Toggle
         {
           type: "custom",
@@ -178,6 +199,7 @@ export function MetaFieldTemplatesTable({
     { id: "key", label: "ID", width: "2fr" },
     { id: "description", label: "Описание", width: "3fr" },
     { id: "type", label: "Тип", width: "1.2fr" },
+    { id: "profile", label: "В профиле", width: "80px", align: "center" },
     { id: "advanced", label: "Adv.", width: "50px", align: "center" },
     { id: "required", label: "Обяз.", width: "60px", align: "center" },
     { id: "actions", label: "", width: "48px", align: "center" }

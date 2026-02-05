@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { realtime } from '@/lib/realtime/client';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/lib/auth/store';
-// import { toast } from 'sonner';
+// import { toast } from '@/lib/toast';
 
 export function RealtimeProvider() {
     const router = useRouter();
@@ -67,3 +67,4 @@ export function RealtimeProvider() {
 
     return null; // Headless provider
 }
+

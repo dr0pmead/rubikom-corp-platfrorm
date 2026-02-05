@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { UserListItem } from "../UsersTable/types";
 import { useAuthStore } from "@/lib/auth/store";
 import { usePermission } from "@/hooks/usePermission";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   createAccessRole,
   createPolicy,

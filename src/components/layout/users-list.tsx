@@ -1,10 +1,13 @@
 ﻿"use client";
 
+import { cn } from "@/lib/utils";
+
 export interface UserSummary {
   id: string;
   name: string;
   initials: string;
   online?: boolean;
+  avatarUrl?: string; // Optional URL
 }
 
 interface UsersListProps {
@@ -16,19 +19,29 @@ export function UsersList({ visible, users = [] }: UsersListProps) {
   if (!visible) return null;
 
   return (
-    <div className="flex flex-col items-center gap-2 p-2">
+    <div className="flex flex-col items-center gap-3 w-full px-2 py-2">
       {users.map((user) => (
-        <div key={user.id} className="relative">
+        <button
+          key={user.id}
+          className="relative group"
+          title={user.name}
+        >
           <div
-            className="h-8 w-8 rounded-[12px] bg-surface flex items-center justify-center text-[11px] font-medium text-foreground/70"
-            title={user.name}
+            className={cn(
+              "h-10 w-10 rounded-[14px] bg-muted/40 group-hover:bg-card overflow-hidden",
+              "flex items-center justify-center text-[13px] font-semibold text-foreground/80 transition-all"
+            )}
           >
-            {user.initials}
+            {user.avatarUrl ? (
+              <img src={user.avatarUrl} alt={user.name} className="h-full w-full object-cover" />
+            ) : (
+              user.initials
+            )}
           </div>
-          {user.online ? (
-            <div className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border border-surface bg-green-500" />
-          ) : null}
-        </div>
+          {user.online && (
+            <div className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-[2px] border-background bg-emerald-500" />
+          )}
+        </button>
       ))}
     </div>
   );

@@ -1,4 +1,5 @@
 import { apiFetch, apiJson } from "@/lib/api/http";
+import { isValidTenantId } from "@/lib/auth/tenant";
 
 const ME_CACHE_TTL_MS = 2000;
 let inFlightMe: Promise<MeResponse> | null = null;
@@ -54,7 +55,10 @@ export async function fetchMe(signal?: AbortSignal): Promise<MeResponse> {
   // (refresh cookie is HttpOnly) and re-fetch `/me` once before declaring the session invalid.
   const run = async (): Promise<MeResponse> => {
     const first = await readMeOnce();
-    if (first.id && first.authenticated !== false) return normalize(first);
+    const normalizedFirst = normalize(first);
+    if (normalizedFirst.id && first.authenticated !== false && isValidTenantId(normalizedFirst.tenantId)) {
+      return normalizedFirst;
+    }
 
     // If we didn't get a valid session, try a silent refresh once and re-fetch.
     const refreshed = await apiFetch(
@@ -69,7 +73,7 @@ export async function fetchMe(signal?: AbortSignal): Promise<MeResponse> {
       false,
     );
 
-    if (!refreshed.ok) return normalize(first);
+    if (!refreshed.ok) return normalizedFirst;
 
     const second = await readMeOnce();
     return normalize(second);

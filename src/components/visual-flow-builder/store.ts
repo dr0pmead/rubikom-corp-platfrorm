@@ -70,7 +70,6 @@ interface VisualFlowStore extends FlowState {
     addToGroup: (nodeId: string, groupId: string) => void;
     createGroupFromNodes: (nodeIds: string[]) => void;
     addBranch: (nodeId: string) => void;
-    addBranch: (nodeId: string) => void;
     removeBranch: (nodeId: string, branchId: string) => void;
     toggleCollapse: (nodeId: string) => void; // Generic collapse for any node
 
@@ -461,7 +460,8 @@ export const useFlowStore = create<VisualFlowStore>((set, get) => ({
             const newBranchId = crypto.randomUUID();
             const newBranch = {
                 id: newBranchId,
-                label: `\u0412\u0435\u0442\u043a\u0430 ${node.branches.length + 1}`
+                label: `\u0412\u0435\u0442\u043a\u0430 ${node.branches.length + 1}`,
+                data: {}
             };
 
             const nextNode = {
@@ -517,7 +517,7 @@ export const useFlowStore = create<VisualFlowStore>((set, get) => ({
             let nextRootId = state.rootId;
             let currentTarget = { ...target };
 
-            console.log('🔄 STORE: moveNodes START', { ids, target });
+            console.log('STORE: moveNodes START', { ids, target });
 
             // 1. Detach all nodes first (Safe Removal)
             // We verify if we are moving the Root
@@ -556,7 +556,7 @@ export const useFlowStore = create<VisualFlowStore>((set, get) => ({
                 }
             });
 
-            console.log('✅ STORE: moveNodes COMPLETE', { nextRootId });
+            console.log('STORE: moveNodes COMPLETE', { nextRootId });
             return { nodes: nextNodes, rootId: nextRootId }; // Return updated state
         });
     },

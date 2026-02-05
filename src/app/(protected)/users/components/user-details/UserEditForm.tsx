@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { Button, TextInput } from "@gravity-ui/uikit";
 import type { UserListItem } from "../UsersTable/types";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { updateUser } from "@/lib/users/api";
 import { LockCard } from "./LockCard";
 

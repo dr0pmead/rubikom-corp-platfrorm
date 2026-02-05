@@ -1,15 +1,14 @@
 export type ListSource = "system" | "manual" | "sync";
 
-export type SyncStatus = "ok" | "syncing" | "error";
-
 export interface ListItem {
   id: string;
+  key: string;
   title: string;
-  description?: string;
-  category: string;
-  source: ListSource;
-  entity: string;
+  description?: string | null;
+  syncMode?: string | null;
+  isSystem: boolean;
+  isActive: boolean;
+  createdAt?: string;
+  entityTypeId?: string | null;
   itemsCount: number;
-  updatedAt: string;
-  syncStatus?: SyncStatus;
 }

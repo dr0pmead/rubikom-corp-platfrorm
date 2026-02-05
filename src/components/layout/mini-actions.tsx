@@ -21,10 +21,10 @@ export function GeneralMiniActions({ actions }: GeneralMiniActionsProps) {
           key={action.id}
           type="button"
           onClick={action.onClick}
-          className="h-9 w-9 rounded-[12px] bg-surface text-foreground/70 hover:bg-surface-hover transition-colors"
+          className="h-10 w-10 flex items-center justify-center rounded-xl text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors"
           title={action.label}
         >
-          <Icon data={action.icon} size={16} className="text-foreground/70" />
+          <Icon data={action.icon} size={18} />
         </button>
       ))}
     </div>

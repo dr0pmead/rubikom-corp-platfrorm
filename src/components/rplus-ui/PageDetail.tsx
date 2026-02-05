@@ -1,7 +1,6 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Breadcrumbs } from "@gravity-ui/uikit"; // Keep or remove? Removing since we implemented custom breadcrumbs in-place.
 import { PageShell } from "@/components/rplus-ui/PageShell";
 import { Loader } from "@/components/ui/loader";
 import { ReactNode } from "react";
@@ -10,7 +9,7 @@ import { cn } from "@/lib/utils"; // Added this
 interface PageDetailProps {
     title: string;
     isLoading?: boolean;
-    breadcrumbs: { text: string; action?: () => void; current?: boolean }[];
+    breadcrumbs?: { text: string; action?: () => void; current?: boolean }[];
     children: ReactNode;
     actions?: ReactNode;
     badge?: ReactNode;
@@ -24,7 +23,7 @@ interface PageDetailProps {
 export function PageDetail({
     title,
     isLoading,
-    breadcrumbs,
+    breadcrumbs = [],
     children,
     actions,
     badge,
@@ -48,26 +47,28 @@ export function PageDetail({
             onBack={onBack}
             variant={variant}
             breadcrumbs={
-                <div className="flex items-center gap-1.5 text-xs text-muted-foreground/80 font-medium">
-                    {breadcrumbs.map((item, index) => {
-                        const isLast = index === breadcrumbs.length - 1;
-                        return (
-                            <div key={index} className="flex items-center gap-1.5">
-                                <span
-                                    onClick={item.action && !isLast ? item.action : undefined}
-                                    className={cn(
-                                        "transition-colors",
-                                        item.action && !isLast ? "hover:text-foreground cursor-pointer" : "",
-                                        item.current || isLast ? "text-foreground" : ""
-                                    )}
-                                >
-                                    {item.text}
-                                </span>
-                                {!isLast && <span className="text-muted-foreground/40">/</span>}
-                            </div>
-                        );
-                    })}
-                </div>
+                breadcrumbs.length > 0 ? (
+                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground/80 font-medium">
+                        {breadcrumbs.map((item, index) => {
+                            const isLast = index === breadcrumbs.length - 1;
+                            return (
+                                <div key={index} className="flex items-center gap-1.5">
+                                    <span
+                                        onClick={item.action && !isLast ? item.action : undefined}
+                                        className={cn(
+                                            "transition-colors",
+                                            item.action && !isLast ? "hover:text-foreground cursor-pointer" : "",
+                                            item.current || isLast ? "text-foreground" : ""
+                                        )}
+                                    >
+                                        {item.text}
+                                    </span>
+                                    {!isLast && <span className="text-muted-foreground/40">/</span>}
+                                </div>
+                            );
+                        })}
+                    </div>
+                ) : null
             }
         >
             {isLoading ? (

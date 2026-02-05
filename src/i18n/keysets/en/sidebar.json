@@ -1,0 +1,13 @@
+{
+  "group_hr": "HR",
+  "group_admin": "Administration",
+  "hr_employees": "Employees",
+  "hr_fields": "Field registry",
+  "hr_structure": "Org structure",
+  "admin_access": "Access rights",
+  "admin_lists": "Lists",
+  "admin_integrations": "Integrations",
+  "admin_loyalty": "Loyalty",
+  "collapse_menu": "Collapse menu",
+  "expand_menu": "Expand menu"
+}

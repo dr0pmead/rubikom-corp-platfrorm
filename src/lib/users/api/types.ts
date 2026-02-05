@@ -7,12 +7,16 @@ export interface CreateUserRequest {
     lastName: string;
     middleName?: string;
     roleCode?: string;
+
     iin?: string;
     birthDate?: string; // YYYY-MM-DD
     hireDate?: string; // YYYY-MM-DD
-    organizationNodeId?: string; // guid
-    positionTitle?: string;
+    organizationNodeId?: string; // root organization
+    divisionNodeId?: string;
+    departmentNodeId?: string;
+    positionNodeId?: string;
     organizationRole?: "EMPLOYEE" | "DEPUTY" | "HEAD";
+    hrCustomFields?: Record<string, string>;
 }
 
 export interface CreateUserResponse {
@@ -23,9 +27,8 @@ export interface UpdateUserRequest {
     login?: string;
     email?: string;
     phone?: string;
-    firstName?: string;
-    lastName?: string;
-    middleName?: string | null;
+    // FIO fields removed - now managed by HR.UpsertProfile
+    // firstName, lastName, middleName moved to UpsertHrProfileRequest
 }
 
 export interface GatewayAuthUserInfo {
@@ -77,4 +80,30 @@ export interface UserSession {
     userAgent: string;
     createdAt: string;
     lastActiveAt: string;
+}
+
+export interface UserListItem {
+    userId: string;
+    login: string;
+    email: string;
+    phone?: string;
+    firstName: string;
+    lastName: string;
+    middleName?: string;
+    isActive: boolean;
+    isBlocked: boolean;
+    createdAt?: string;
+    organization?: string;
+    division?: string;
+    department?: string;
+    position?: string;
+    status?: string;
+    avatarId?: string;
+    roles?: string[];
+    customFields?: Record<string, any>;
+}
+
+export interface UsersListResponse {
+    items: UserListItem[];
+    totalCount: number;
 }

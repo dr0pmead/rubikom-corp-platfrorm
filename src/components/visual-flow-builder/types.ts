@@ -16,6 +16,8 @@ export interface EditorExtensions {
 export interface FlowBranch {
     id: string; // matches output id (e.g. 'true', 'false', 'case-1')
     rootNodeId?: string; // The first node in this branch
+    label?: string;
+    data?: Record<string, any>;
 }
 
 export interface FlowNode {

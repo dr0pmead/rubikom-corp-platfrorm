@@ -1,4 +1,6 @@
 import { getApiOriginFallback } from "@/lib/api/origin";
+import { getAuthState } from "@/lib/auth/store";
+import { isValidTenantId } from "@/lib/auth/tenant";
 
 export class ApiError extends Error {
   status: number;
@@ -61,8 +63,15 @@ async function tryRefresh(): Promise<boolean> {
 }
 
 export async function apiFetch(input: string, init: RequestInit = {}, attemptRefresh = true): Promise<Response> {
+  const headers = new Headers(init.headers);
+  const { tenantId } = getAuthState();
+  if (isValidTenantId(tenantId) && !headers.has("X-Tenant-ID")) {
+    headers.set("X-Tenant-ID", tenantId);
+  }
+
   const res = await fetch(resolveApiUrl(input), {
     ...init,
+    headers,
     credentials: "include",
     cache: "no-store",
   });
@@ -74,6 +83,7 @@ export async function apiFetch(input: string, init: RequestInit = {}, attemptRef
 
   return await fetch(resolveApiUrl(input), {
     ...init,
+    headers,
     credentials: "include",
     cache: "no-store",
   });

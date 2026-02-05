@@ -1,52 +1,35 @@
 ﻿import type { EntityFormSchema } from "@/components/rplus-ui/EntityForm";
-import { LIST_CATEGORIES } from "./list.constants";
 
 export const CREATE_LIST_FORM_SCHEMA: EntityFormSchema = {
   fields: [
     {
       id: "title",
       type: "text",
-      label: "Название",
-      placeholder: "Например: Номенклатура",
-    },
-    {
-      id: "category",
-      type: "select",
-      label: "Категория",
-      options: LIST_CATEGORIES.map((category) => ({
-        value: category.id,
-        label: category.label,
-      })),
+      label: "Title",
+      placeholder: "Example: Catalog",
     },
     {
       id: "key",
       type: "text",
-      label: "Ключ",
+      label: "Key",
       placeholder: "nomenclature",
     },
     {
-      id: "entity",
+      id: "syncMode",
       type: "select",
-      label: "Сущность",
+      label: "Source",
       options: [
-        { value: "employee", label: "Сотрудники" },
-        { value: "organization", label: "Организация" },
-        { value: "deal", label: "CRM: сделки" },
-        { value: "product", label: "CRM: товары" },
+        { value: "manual", label: "Manual" },
+        { value: "sync", label: "Synced" },
       ],
+      defaultValue: "manual",
     },
     {
       id: "description",
       type: "textarea",
-      label: "Описание",
-      placeholder: "Коротко опишите, как используется список",
+      label: "Description",
+      placeholder: "Describe how this list is used",
       span: "full",
-    },
-    {
-      id: "sync",
-      type: "toggle",
-      label: "Синхронизировать из API",
-      description: "Включите, если список будет обновляться из внешнего источника.",
     },
   ],
 };

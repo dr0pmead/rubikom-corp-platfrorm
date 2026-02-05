@@ -1,161 +1,260 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
-import { Icon, TextInput, Text } from "@gravity-ui/uikit";
-import { Select } from "@/components/rplus-ui/Select";
+import React, { useMemo, useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/rplus-ui/Button";
+import { Icon, Text } from "@gravity-ui/uikit";
+import { useAuthStore } from "@/lib/auth/store";
 import { Input } from "@/components/rplus-ui/Input";
-import { ArrowRotateRight, Magnifier, Plus, Gear } from "@gravity-ui/icons";
-import { motion, AnimatePresence } from "framer-motion";
-import type { UserListItem } from "./components/UsersTable/types";
-import { UsersTable } from "./components/UsersTable/UsersTable";
-import { TableSettingsDialog } from "./components/UsersTable/TableSettingsDialog";
-import { ALL_COLUMNS_CONFIG, DEFAULT_VISIBLE_COLUMNS } from "./components/UsersTable/columns";
-import { CreateUserDialog } from "./components/create-user/CreateUserDialog";
-import { UserDetailsDrawer } from "./components/user-details/UserDetailsDrawer";
-import { cn } from "@/lib/utils";
-import { useUserDetailsStore } from "./components/user-details/store";
+import { PageShell } from "@/components/rplus-ui/PageShell";
+import { PageFilters } from "@/components/rplus-ui/PageFilters";
+import { ActionMenu } from "@/components/rplus-ui/ActionMenu";
+import { Magnifier, Plus, Gear, ListUl } from "@gravity-ui/icons";
+import { Permissions } from "@/lib/access/permissions";
+import { AccessGate } from "@/components/auth/AccessGate";
+import { RegistryTable } from "@/components/rplus-ui/registry/RegistryTable";
+import { RegistryColumn, RegistryRowModel } from "@/components/rplus-ui/registry/types";
+import { RegistryTableSettings } from "@/components/rplus-ui/registry/RegistryTableSettings";
+import { EmptyState } from "@/components/rplus-ui/EmptyState";
+import { useUsersTable } from "./components/UsersTable/useUsersTable";
+import { UserCircle } from "lucide-react";
 
-// --- Types & Constants ---
-
-// --- Components ---
+import { getHrCustomFieldDefinitions } from "@/lib/hr/api";
+import type { HrCustomFieldDefinition } from "@/lib/hr/api/types";
 
 export default function UsersPage() {
+  const router = useRouter();
   const [query, setQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState(["all"]);
-  const [createOpen, setCreateOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  // Column Configuration State
-  const [visibleColumns, setVisibleColumns] = useState<string[]>(DEFAULT_VISIBLE_COLUMNS);
+  const [statusFilter, setStatusFilter] = useState("all");
   const [reloadToken, setReloadToken] = useState(0);
-  const [totalCount, setTotalCount] = useState(0);
 
-  // Store
-  const { openUser } = useUserDetailsStore();
+  // Custom fields state
+  const [customFieldsDefs, setCustomFieldsDefs] = useState<HrCustomFieldDefinition[]>([]);
 
-  // Load from LocalStorage on mount
-  React.useEffect(() => {
-    const saved = localStorage.getItem("users-table-columns");
-    if (saved) {
-      try {
-        setVisibleColumns(JSON.parse(saved));
-      } catch (e) {
-        console.error("Failed to parse column settings", e);
-      }
-    }
-  }, []);
+  // Settings state
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [visibleColumns, setVisibleColumns] = useState<string[]>([]); // Empty initially -> all visible by default logic below if needed, or better initialize all.
 
-  const handleColumnsChange = (ids: string[]) => {
-    setVisibleColumns(ids);
-    localStorage.setItem("users-table-columns", JSON.stringify(ids));
-  };
+  const currentPermissions = useAuthStore(s => s.permissions);
 
   const normalizedQuery = useMemo(() => query.trim().toLowerCase(), [query]);
 
+  const { data, isLoading, error } = useUsersTable(normalizedQuery, statusFilter, reloadToken);
+
+  // Load custom fields definitions
+  useEffect(() => {
+    getHrCustomFieldDefinitions().then(defs => {
+      setCustomFieldsDefs(defs.sort((a, b) => (a.order ?? 0) - (b.order ?? 0)));
+    }).catch(console.error);
+  }, []);
+
+  // Column Definitions
+  const baseColumns: RegistryColumn[] = [
+    { id: "name", label: "Сотрудник", width: "1.5fr" },
+    { id: "login", label: "Логин", width: "150px" },
+    { id: "email", label: "Email", width: "1.2fr" },
+    { id: "phone", label: "Телефон", width: "150px" },
+    { id: "org", label: "Организация", width: "1.5fr" },
+    { id: "position", label: "Должность", width: "1.2fr" },
+    { id: "status", label: "Статус", width: "120px", align: "right" },
+  ];
+
+  const allColumns = useMemo(() => {
+    const baseIds = new Set(baseColumns.map(c => c.id));
+    const customCols: RegistryColumn[] = customFieldsDefs
+      .filter(def => !baseIds.has(def.key)) // Prevent duplicate keys
+      .map(def => ({
+        id: def.key,
+        label: def.label,
+        width: "1fr",
+      }));
+    return [...baseColumns, ...customCols];
+  }, [customFieldsDefs]);
+
+  // Initialize visible columns if empty
+  useEffect(() => {
+    if (visibleColumns.length === 0 && allColumns.length > 0) {
+      // Default to base columns only initially to avoid clutter? 
+      // Or all? Let's default to base columns for cleanliness.
+      setVisibleColumns(baseColumns.map(c => c.id));
+    }
+  }, [allColumns.length]); // Re-run when cols loaded
+
+  // Filter columns for table
+  const tableColumns = useMemo(() => {
+    if (visibleColumns.length === 0) return baseColumns; // Fallback
+    return allColumns.filter(c => visibleColumns.includes(c.id));
+  }, [visibleColumns, allColumns]);
+
+
+  // Filters definition
+  const filters = [
+    {
+      id: "status",
+      label: "Статус",
+      value: statusFilter,
+      onChange: setStatusFilter,
+      width: 200,
+      options: [
+        { value: "all", label: "Все" },
+        { value: "active", label: "Активные" },
+        { value: "blocked", label: "Заблокированные" },
+      ],
+    },
+  ];
+
+  // Map data to RegistryTable rows
+  const rows: RegistryRowModel[] = useMemo(() => {
+    return data.map((u) => {
+      // Status Badge Logic
+      let statusBadge: { text: string; tone: "success" | "danger" | "neutral" | "warning" } = { text: "Неактивен", tone: "neutral" };
+      if (u.isBlocked) {
+        statusBadge = { text: "Заблокирован", tone: "danger" };
+      } else if (u.isActive) {
+        statusBadge = { text: "Активен", tone: "success" };
+      }
+
+      // Base Data Cells
+      const baseCells = {
+        name: {
+          type: "text" as const,
+          text: `${u.lastName} ${u.firstName}`,
+          secondaryText: u.middleName || undefined,
+          tone: "strong" as const,
+          icon: UserCircle
+        },
+        login: { type: "text" as const, text: u.login, subtext: "Логин" },
+        email: { type: "text" as const, text: u.email, subtext: "Email" },
+        phone: { type: "text" as const, text: u.phone || "—", subtext: "Телефон" },
+        org: {
+          type: "text" as const,
+          text: u.organization || "—",
+          subtext: [u.division, u.department].filter(Boolean).join(" / ") || undefined
+        },
+        position: { type: "text" as const, text: u.position || "—" },
+        status: {
+          type: "badge" as const,
+          text: statusBadge.text,
+          tone: statusBadge.tone
+        },
+      };
+
+      // Map custom fields cells
+      // u.customFields is Record<string, any>
+      const customCells = customFieldsDefs.reduce((acc, def) => {
+        const val = u.customFields?.[def.key];
+        let text = "—";
+        if (val !== undefined && val !== null) {
+          if (typeof val === 'object') text = JSON.stringify(val);
+          else text = String(val);
+        }
+        acc[def.key] = { type: "text", text };
+        return acc;
+      }, {} as Record<string, any>);
+
+      const fullCells = { ...baseCells, ...customCells };
+
+      // Filter cells in order of tableColumns
+      const cells = tableColumns.map(col => fullCells[col.id] || { type: "text", text: "" });
+
+      return {
+        id: u.userId,
+        onOpen: () => router.push(`/users/${u.userId}`),
+        cells: cells as any[],
+      };
+    });
+  }, [data, router, tableColumns, customFieldsDefs]);
+
   return (
-    <div className="h-full p-3 bg-transparent overflow-hidden">
-      <div className="h-full grid grid-cols-12 grid-rows-[auto_1fr] gap-6 max-w-[1920px] mx-auto">
-
-        {/* Header & Controls Area */}
-        <div className="col-span-12 flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="flex items-center gap-6">
-            <motion.div
-              initial={{ opacity: 0, x: -10 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.4 }}
-              className="space-y-1"
-            >
-              <h1 className="text-3xl font-bold text-foreground tracking-tight">Пользователи</h1>
-              <p className="text-sm text-muted-foreground max-w-[480px]">
-                Управление учетными записями и доступами сотрудников.
-              </p>
-            </motion.div>
-
-            <motion.div
-              initial={{ opacity: 0, x: -10 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.4, delay: 0.1 }}
-              className="w-[320px]"
-            >
-              <Input
-                placeholder="Поиск..."
-                clearable
-                size="l"
-                view="normal"
-                value={query}
-                onUpdate={setQuery}
-                leadingIcon={Magnifier}
-                className="w-full"
-              />
-            </motion.div>
+    <AccessGate
+      capability={[Permissions.USERS_MANAGE, Permissions.USERS_READ]}
+      fallback={
+        <div className="p-8 flex flex-col items-center justify-center h-full text-center">
+          <Text variant="header-2" color="danger">Access Denied</Text>
+          <Text color="secondary" className="mt-2">You do not have the required permissions to view this page.</Text>
+          <div className="mt-4 p-4 bg-muted rounded text-left text-xs font-mono max-w-md overflow-auto">
+            <div>Required: {Permissions.USERS_MANAGE} OR {Permissions.USERS_READ}</div>
+            <div>Available: {JSON.stringify(currentPermissions)}</div>
           </div>
-
-          <motion.div
-            initial={{ opacity: 0, x: 10 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.4, delay: 0.1 }}
-            className="flex items-center gap-3"
-          >
-            <Select
-              value={statusFilter[0]}
-              onChange={(val) => setStatusFilter([val])}
-              size="l"
-              options={[{ value: "all", label: "Все" }, { value: "active", label: "Активные" }, { value: "blocked", label: "Заблокированные" }]}
-              className="w-[160px]"
+        </div>
+      }
+    >
+      <PageShell
+        title="Пользователи"
+        variant="transparent"
+        search={
+          <Input
+            value={query}
+            onUpdate={setQuery}
+            placeholder="Поиск..."
+            leadingIcon={Magnifier}
+            size="l"
+            clearable
+            className="w-full"
+          />
+        }
+        toolbar={
+          <div className="flex items-center gap-3">
+            <PageFilters filters={filters} />
+          </div>
+        }
+        actions={
+          <div className="flex items-center gap-2">
+            <ActionMenu
+              align="end"
+              side="bottom"
+              trigger={
+                <Button view="flat" size="l" className="h-[40px] w-[40px] p-0 flex items-center justify-center text-muted-foreground hover:text-foreground" title="Меню">
+                  <Icon data={Gear} size={18} />
+                </Button>
+              }
+              items={[
+                [
+                  {
+                    label: "Настройка полей",
+                    icon: Gear,
+                    onClick: () => router.push("/users/fields")
+                  },
+                  {
+                    label: "Настройка таблицы",
+                    icon: ListUl,
+                    onClick: () => setSettingsOpen(true)
+                  }
+                ]
+              ]}
             />
-
-            <Button view="flat" size="l" onClick={() => setReloadToken(x => x + 1)} title="Обновить">
-              <Icon data={ArrowRotateRight} size={18} />
-            </Button>
-
-            <Button view="action" size="l" onClick={() => setCreateOpen(true)} className="px-6 font-medium">
+            <Button size="l" onClick={() => router.push("/users/create")}>
               <Icon data={Plus} className="mr-2" />
               Новый сотрудник
             </Button>
-          </motion.div>
+          </div>
+        }
+      >
+        <div className="flex-1 min-h-0 flex flex-col">
+          <div className="flex-1 overflow-hidden rounded-xl border border-border bg-card">
+            <RegistryTable
+              columns={tableColumns}
+              rows={rows}
+              emptyState={
+                <EmptyState
+                  title="Пользователи не найдены"
+                  description="Нет сотрудников, соответствующих критериям поиска."
+                  action={<Button onClick={() => setReloadToken(x => x + 1)}>Обновить</Button>}
+                />
+              }
+              className="h-full border-0"
+            />
+          </div>
         </div>
 
-        {/* Main Table Area */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.2 }}
-          className="col-span-12 rounded-2xl overflow-hidden flex flex-col min-h-0"
-        >
-          <UsersTable
-            query={normalizedQuery}
-            statusFilter={statusFilter[0]}
-            reloadToken={reloadToken}
-            onOpenUser={(u) => openUser(u)}
-            onCreateUser={() => setCreateOpen(true)}
-            onTotalChange={setTotalCount}
-            visibleColumns={visibleColumns}
-            onOpenSettings={() => setSettingsOpen(true)}
-          />
-        </motion.div>
-      </div>
-
-      {/* Modals */}
-      <CreateUserDialog
-        open={createOpen}
-        onOpenChange={setCreateOpen}
-        onCreated={(user) => {
-          openUser(user);
-          setReloadToken((x) => x + 1);
-          setCreateOpen(false);
-        }}
-      />
-
-      <TableSettingsDialog
-        open={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
-        allColumns={ALL_COLUMNS_CONFIG}
-        visibleIds={visibleColumns}
-        onChange={handleColumnsChange}
-      />
-
-      <UserDetailsDrawer />
-    </div>
+        <RegistryTableSettings
+          open={settingsOpen}
+          onClose={() => setSettingsOpen(false)}
+          columns={allColumns}
+          visibleIds={visibleColumns}
+          onChange={setVisibleColumns}
+        />
+      </PageShell>
+    </AccessGate>
   );
 }
-

@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { UserListItem } from '../UsersTable/types';
 
-export type UserDetailsTab = "hr";
+export type UserDetailsTab = "hr" | "loyalty" | "wallet";
 
 interface UserDetailsState {
     isOpen: boolean;

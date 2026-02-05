@@ -116,12 +116,14 @@ const layoutNodeRecursive = (
         return nextLayoutAnchor;
     }
 
-    if (node.branches && node.branches.length > 0) {
-        // --- CONDITION/SWITCH LOGIC ---
+        if (node.branches && node.branches.length > 0) {
+            // --- CONDITION/SWITCH LOGIC ---
 
-        // Distribute Branches
-        const branchWidths = nodeDims?.branchWidths || [];
-        const dist = distributeBranches(nodeX, branchWidths, ctx);
+            // Distribute Branches
+            const branchWidths = (nodeDims?.branchWidths && nodeDims.branchWidths.length > 0)
+                ? nodeDims.branchWidths.map((w) => Number.isFinite(w) ? w : ctx.config.NODE_WIDTH)
+                : node.branches.map(() => ctx.config.NODE_WIDTH);
+            const dist = distributeBranches(nodeX, branchWidths, ctx);
 
         // CONFIG: Adaptive Layout (Hybrid for 2+ branches)
         const useSideExits = node.branches.length >= 2;
@@ -150,7 +152,7 @@ const layoutNodeRecursive = (
         const branchResultAnchors: LayoutAnchor[] = [];
 
         node.branches.forEach((branch, i) => {
-            const centerX = dist.branchCenters[i];
+            const centerX = dist.branchCenters[i] ?? nodeX;
 
             // 5. Connect Parent -> Branch
             let dropStartY = busY; // Default/Fallback

@@ -1,5 +1,5 @@
 import { detectIdentifierType } from "./validation";
-import { API_ORIGIN } from "@/lib/api/origin";
+import { API_ORIGIN, resolveApiOrigin } from "@/lib/api/origin";
 
 export type AuthMethod = 'password' | 'otp';
 
@@ -241,18 +241,46 @@ export async function loginWithPasswordCookie(
 }
 
 async function systemPost(path: string, body: unknown): Promise<CookieLoginResponse> {
-    const response = await fetch(`${API_ORIGIN}${path}`, {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json",
-            "X-Auth-Mode": "cookie",
-            // Treat "wizard next step" responses as normal 200 responses to avoid DevTools noise.
-            "X-Auth-Action-Response": "200",
-        },
-        credentials: "include",
-        cache: "no-store",
-        body: JSON.stringify(body),
-    });
+    const origin = resolveApiOrigin();
+    const url = origin ? `${origin}${path}` : path;
+    let response: Response;
+    try {
+        response = await fetch(url, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "X-Auth-Mode": "cookie",
+                // Treat "wizard next step" responses as normal 200 responses to avoid DevTools noise.
+                "X-Auth-Action-Response": "200",
+            },
+            credentials: "include",
+            cache: "no-store",
+            body: JSON.stringify(body),
+        });
+    } catch (error) {
+        // Fallback to same-origin when cross-origin is blocked (CORS / network).
+        if (url !== path) {
+            try {
+                response = await fetch(path, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "X-Auth-Mode": "cookie",
+                        "X-Auth-Action-Response": "200",
+                    },
+                    credentials: "include",
+                    cache: "no-store",
+                    body: JSON.stringify(body),
+                });
+            } catch (fallbackError) {
+                console.error("System auth request failed", fallbackError);
+                return { success: false, error: "network_error" };
+            }
+        } else {
+            console.error("System auth request failed", error);
+            return { success: false, error: "network_error" };
+        }
+    }
 
     const data = (await response.json().catch(() => ({}))) as any;
 

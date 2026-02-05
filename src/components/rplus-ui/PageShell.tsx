@@ -39,7 +39,7 @@ export function PageShell({
   return (
     <div
       className={cn(
-        "h-full w-full flex flex-col gap-6",
+        "flex-1 w-full flex flex-col gap-6 min-h-0",
         !noPadding && "pt-6 px-6 pb-0",
         className
       )}
@@ -117,7 +117,7 @@ export function PageShell({
         isCard ? "rounded-2xl border border-border/40 bg-surface shadow-sm" : ""
       )}>
         {/* Scrollable Inner Area */}
-        <div className={cn("flex-1 p-0 flex flex-col", isCard && "p-0")}>
+        <div className={cn("flex-1 p-0 flex flex-col h-full", isCard && "p-0")}>
           {children}
         </div>
       </div>

@@ -1,6 +1,6 @@
-"use client";
+﻿"use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Briefcase, ChevronRight, Persons, FolderOpen, Shield, ListUl, Link, Gift } from "@gravity-ui/icons";
 import { Icon } from "@gravity-ui/uikit";
 import Image from "next/image";
@@ -8,29 +8,7 @@ import gsap from "gsap";
 import { useAuthStore } from "@/lib/auth/store";
 import { MenuGroup } from "./menu-group";
 import { SettingsMenu } from "./settings-menu";
-
-const HR_GROUP = {
-  id: "hr",
-  title: "HR",
-  icon: Briefcase,
-  items: [
-    { icon: Persons, label: "Сотрудники", href: "/users", permission: "users.read" },
-    { icon: FolderOpen, label: "Реестр полей", href: "/hr/fields", permission: "hr.fields.read" },
-    { icon: Briefcase, label: "Оргструктура", href: "/organization", permission: "organization.nodes.read" },
-  ],
-};
-
-const ADMIN_GROUP = {
-  id: "admin",
-  title: "Администрирование",
-  icon: Shield,
-  items: [
-    { icon: Shield, label: "Права доступа", href: "/admin/access", permission: "access.roles.read" },
-    { icon: ListUl, label: "Списки", href: "/admin/lists", permission: "meta.lists.read" },
-    { icon: Link, label: "Интеграции", href: "/admin/integrations", permission: "integration.admin.read" },
-    { icon: Gift, label: "Лояльность", href: "/admin/loyalty", permission: "loyalty.graph_rules.read" },
-  ],
-};
+import { useTranslation } from "@/components/providers/i18n-provider";
 
 interface SidebarProps {
   defaultCollapsed?: boolean;
@@ -43,9 +21,39 @@ export function Sidebar({ defaultCollapsed = false, defaultExpandedGroups = ["hr
   const loaded = useAuthStore((s) => s.loaded);
   const permissions = useAuthStore((s) => s.permissions);
   const isRoot = permissions.includes("*");
+  const { text } = useTranslation();
 
   const sidebarRef = useRef<HTMLElement>(null);
   const hoverIndicatorRef = useRef<HTMLDivElement>(null);
+
+  const hrGroup = useMemo(
+    () => ({
+      id: "hr",
+      title: text("sidebar", "group_hr"),
+      icon: Briefcase,
+      items: [
+        { icon: Persons, label: text("sidebar", "hr_employees"), href: "/users", permission: "users.read" },
+        { icon: FolderOpen, label: text("sidebar", "hr_fields"), href: "/hr/fields", permission: "hr.fields.read" },
+        { icon: Briefcase, label: text("sidebar", "hr_structure"), href: "/organization", permission: "organization.nodes.read" },
+      ],
+    }),
+    [text]
+  );
+
+  const adminGroup = useMemo(
+    () => ({
+      id: "admin",
+      title: text("sidebar", "group_admin"),
+      icon: Shield,
+      items: [
+        { icon: Shield, label: text("sidebar", "admin_access"), href: "/admin/access", permission: "access.roles.read" },
+        { icon: ListUl, label: text("sidebar", "admin_lists"), href: "/admin/lists", permission: "meta.lists.read" },
+        { icon: Link, label: text("sidebar", "admin_integrations"), href: "/admin/integrations", permission: "integration.admin.read" },
+        { icon: Gift, label: text("sidebar", "admin_loyalty"), href: "/admin/loyalty", permission: "loyalty.graph_rules.read" },
+      ],
+    }),
+    [text]
+  );
 
   useEffect(() => {
     if (!sidebarRef.current) return;
@@ -79,7 +87,7 @@ export function Sidebar({ defaultCollapsed = false, defaultExpandedGroups = ["hr
         ease: "power2.out",
         stagger: 0.02,
         delay: 0.1,
-      },
+      }
     );
     gsap.fromTo(
       arrows,
@@ -89,7 +97,7 @@ export function Sidebar({ defaultCollapsed = false, defaultExpandedGroups = ["hr
         duration: 0.3,
         ease: "power2.out",
         delay: 0.1,
-      },
+      }
     );
   }, [isCollapsed]);
 
@@ -150,7 +158,7 @@ export function Sidebar({ defaultCollapsed = false, defaultExpandedGroups = ["hr
             <button
               onClick={toggleCollapse}
               className="menu-item-hover cursor-pointer flex-shrink-0 w-9 h-9 rounded-[10px] flex items-center justify-center transition-colors relative z-10"
-              aria-label={isCollapsed ? "Развернуть меню" : "Свернуть меню"}
+              aria-label={isCollapsed ? text("sidebar", "expand_menu") : text("sidebar", "collapse_menu")}
               type="button"
             >
               <Icon data={ChevronRight} size={20} className={`text-foreground/70 transition-transform ${isCollapsed ? "" : "rotate-180"}`} />
@@ -166,31 +174,31 @@ export function Sidebar({ defaultCollapsed = false, defaultExpandedGroups = ["hr
 
         <nav className="flex-1 overflow-y-auto p-3 space-y-1" style={{ scrollbarWidth: "none" }} suppressHydrationWarning>
           {(() => {
-            const visibleItems = resolveItems(HR_GROUP.items);
+            const visibleItems = resolveItems(hrGroup.items);
             if (visibleItems.length === 0) return null;
             return (
               <MenuGroup
-                key={HR_GROUP.id}
-                {...HR_GROUP}
+                key={hrGroup.id}
+                {...hrGroup}
                 items={visibleItems}
-                isExpanded={expandedGroups.includes(HR_GROUP.id)}
+                isExpanded={expandedGroups.includes(hrGroup.id)}
                 isCollapsed={isCollapsed}
-                onToggle={() => toggleGroup(HR_GROUP.id)}
+                onToggle={() => toggleGroup(hrGroup.id)}
               />
             );
           })()}
 
           {(() => {
-            const visibleItems = resolveItems(ADMIN_GROUP.items);
+            const visibleItems = resolveItems(adminGroup.items);
             if (visibleItems.length === 0) return null;
             return (
               <MenuGroup
-                key={ADMIN_GROUP.id}
-                {...ADMIN_GROUP}
+                key={adminGroup.id}
+                {...adminGroup}
                 items={visibleItems}
-                isExpanded={expandedGroups.includes(ADMIN_GROUP.id)}
+                isExpanded={expandedGroups.includes(adminGroup.id)}
                 isCollapsed={isCollapsed}
-                onToggle={() => toggleGroup(ADMIN_GROUP.id)}
+                onToggle={() => toggleGroup(adminGroup.id)}
               />
             );
           })()}

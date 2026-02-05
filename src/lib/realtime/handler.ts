@@ -1,10 +1,6 @@
 import { registry } from './registry';
 import type { EventDescriptor } from "./registry";
-// import { toast } from 'sonner';
-// If sonner not present, I'll check list_dir output.
-// For now, I will use a safe approach: simple console or generic toast if I can find import.
-// I'll assume standard 'sonner' or 'use-toast' pattern. 
-// "Realtime is a signal... invalidation... notification"
+import { usePresenceStore } from './store';
 
 export interface RealtimeMessage {
     type: string;
@@ -54,7 +50,7 @@ export function handleRealtimeMessage(message: RealtimeMessage) {
             handleNotification(descriptor, payload);
             break;
         case 'presence':
-            // TODO: Implement presence store update
+            handlePresence(descriptor, payload);
             break;
         case 'system':
             // handled above mostly
@@ -62,15 +58,33 @@ export function handleRealtimeMessage(message: RealtimeMessage) {
     }
 }
 
-function handleInvalidation(descriptor: EventDescriptor, payload: unknown) {
-    // In a real app, we might use QueryClient.invalidateQueries(key)
-    // For now, simple router refresh or log
-    console.log('[Realtime] Invalidation Signal:', descriptor.target, payload);
+function handlePresence(descriptor: EventDescriptor, payload: unknown) {
+    const store = usePresenceStore.getState();
+    const type = descriptor.key; // e.g. 'user.connected' mapped from registry
 
-    // Example: Trigger Next.js Router Refresh if target is 'router'
-    // Note: Can't easily access Router from non-component file unless we use a global event bus or pass it in.
-    // Ideally RealtimeProvider passes a callback to the Client.
-    // For this implementation, we will dispatch a DOM event that components can listen to.
+    // CASE 1: Snapshot (e.g. initial list)
+    if (type === 'presence.snapshot' || type === 'system.presence.snapshot') {
+        const p = payload as { userIds: string[] };
+        if (Array.isArray(p.userIds)) {
+            store.setSnapshot(p.userIds);
+            console.log('[Realtime] Presence Snapshot:', p.userIds.length, 'users');
+        }
+        return;
+    }
+
+    // CASE 2: Single User Event
+    const p = payload as { userId: string };
+    if (!p?.userId) return;
+
+    if (type === 'presence.join' || type === 'user.connected') {
+        store.setOnline(p.userId);
+    } else if (type === 'presence.leave' || type === 'user.disconnected') {
+        store.setOffline(p.userId);
+    }
+}
+
+function handleInvalidation(descriptor: EventDescriptor, payload: unknown) {
+    console.log('[Realtime] Invalidation Signal:', descriptor.target, payload);
     if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('rplus:invalidate', { detail: { target: descriptor.target } }));
     }
@@ -79,11 +93,8 @@ function handleInvalidation(descriptor: EventDescriptor, payload: unknown) {
 function handleNotification(descriptor: EventDescriptor, payload: unknown) {
     void descriptor;
     const text = getPayloadText(payload) || 'Notification';
-    // Use window dispatch or direct import if library allows (sonner usually allows direct import)
-    // trying safe console for now, will upgrade once I check UI lib
     console.log('[Realtime] Notification:', text);
     if (typeof window !== 'undefined') {
-        // Example dispatch for UI to catch
         window.dispatchEvent(new CustomEvent('rplus:notify', { detail: { text, type: getPayloadType(payload) } }));
     }
 }

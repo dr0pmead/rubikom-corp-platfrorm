@@ -11,6 +11,7 @@ export interface IntegrationItem {
   source: IntegrationSource;
   accessLevel?: IntegrationAccessLevel;
   isDiscountPartner?: boolean;
+  discountPartner?: number | null;
   isActive?: boolean;
   profileFields?: string[];
   provider: string;

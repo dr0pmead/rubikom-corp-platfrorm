@@ -31,6 +31,7 @@ export const Permissions = {
     // Integrations
     INTEGRATIONS_READ: "integration.admin.read",
     INTEGRATIONS_MANAGE: "integration.admin.manage",
+    INTEGRATIONS_SCAN_FIELDS_MANAGE: "integration.scan_fields.manage",
 
     // Loyalty Graph Rules
     LOYALTY_GRAPH_RULES_READ: "loyalty.graph_rules.read",

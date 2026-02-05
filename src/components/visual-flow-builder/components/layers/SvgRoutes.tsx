@@ -4,6 +4,9 @@ import { LayoutRoute } from '../engine/LayoutEngine.types';
 export const SvgRoutes = ({ routes }: { routes: LayoutRoute[] }) => {
 
     const toPath = (points: { x: number; y: number }[]) => {
+        if (!points.every(p => Number.isFinite(p.x) && Number.isFinite(p.y))) {
+            return '';
+        }
         if (points.length < 2) return '';
 
         const radius = 16; // Turning radius
@@ -58,11 +61,13 @@ export const SvgRoutes = ({ routes }: { routes: LayoutRoute[] }) => {
             {routes.map(route => {
                 const isBus = route.type === 'bus';
                 const isLoopBack = route.type === 'loop-back';
+                const d = toPath(route.points);
+                if (!d) return null;
 
                 return (
                     <path
                         key={route.id}
-                        d={toPath(route.points)}
+                        d={d}
                         fill="none"
                         stroke={isBus ? "var(--g-color-text-secondary)" : "var(--flow-line-color)"} // Bus = Text Secondary, Route = Custom Visible Flow Color
                         strokeWidth={isBus ? 3 : 2}

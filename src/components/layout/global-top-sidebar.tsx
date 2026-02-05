@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Icon } from "@gravity-ui/uikit";
-import { Magnifier, Bell, Moon, Sun, Person } from "@gravity-ui/icons";
+import { Magnifier } from "@gravity-ui/icons";
 import { Input } from "@/components/rplus-ui/Input";
 import { Button } from "@/components/rplus-ui/Button";
 import { useTheme } from "next-themes";
@@ -34,7 +34,7 @@ export function GlobalTopSidebar() {
   const isDark = theme === "dark";
 
   return (
-    <div className="flex h-full items-center justify-between gap-6 px-6">
+    <div className="flex h-full items-center justify-between gap-6 px-6 pr-[80px]">
       <div className="flex flex-1 items-center">
         <div className="w-full max-w-[520px]">
           <Input
@@ -53,46 +53,9 @@ export function GlobalTopSidebar() {
           </div>
         )}
 
-        {/* Notifications Button */}
-        <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} transition={{ type: "spring", stiffness: 400, damping: 25 }}>
-          <Button
-            view="flat"
-            size="l"
-            className={cn(
-              "h-[36px] w-[36px] p-0 flex items-center justify-center !rounded-[10px]",
-              "light-action-btn", // Use consistent style from EntityActions
-              "force-black-icon"
-            )}
-            title="Уведомления"
-          >
-            <Icon data={Bell} size={18} />
-          </Button>
-        </motion.div>
 
-        {/* Theme Toggle Button */}
-        <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} transition={{ type: "spring", stiffness: 400, damping: 25 }}>
-          <Button
-            view="flat"
-            size="l"
-            className={cn(
-              "h-[36px] w-[36px] p-0 flex items-center justify-center !rounded-[10px]",
-              "light-action-btn",
-              "force-black-icon" // Force black icon
-            )}
-            onClick={() => setTheme(isDark ? "light" : "dark")}
-            title={isDark ? "Светлая тема" : "Темная тема"}
-          >
-            <Icon data={isDark ? Sun : Moon} size={18} />
-          </Button>
-        </motion.div>
 
-        {/* Profile (Simplified for now, just static) */}
-        <div className="flex items-center gap-3 pl-2">
-          <div className="flex items-center justify-center h-[32px] w-[32px] rounded-full bg-zinc-100 dark:bg-zinc-800 text-foreground">
-            <Icon data={Person} size={16} />
-          </div>
-          <div className="text-[13px] font-medium text-foreground">Админ</div>
-        </div>
+
       </div>
     </div>
   );

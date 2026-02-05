@@ -23,6 +23,7 @@ import { Button } from "@/components/rplus-ui/Button";
 import { listOrgNodes, type OrgNodeListItem } from "@/lib/organization/api";
 import { getMetaListItemsByKey, type MetaListItem } from "@/lib/meta/api";
 import { getLoyaltyProfile, type LoyaltyProfileResponse } from "@/lib/loyalty/api";
+import { LoyaltyTab } from "../components/LoyaltyTab";
 import { parseHrFieldOptions } from "@/lib/hr/fieldOptions";
 import type { UpsertHrProfileRequest } from "@/lib/hr/api/types";
 import type { UpdateUserRequest } from "@/lib/users/api/types";
@@ -50,8 +51,6 @@ export default function EditUserPage() {
   // Org Data
   const [orgNodes, setOrgNodes] = useState<OrgNodeListItem[]>([]);
   const [positions, setPositions] = useState<MetaListItem[]>([]);
-  const [loyaltyProfile, setLoyaltyProfile] = useState<LoyaltyProfileResponse | null>(null);
-  const [loyaltyLoading, setLoyaltyLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -190,16 +189,6 @@ export default function EditUserPage() {
     }
   }, [id, loaded]);
 
-  // Load loyalty profile when tab is active
-  useEffect(() => {
-    if (activeTab === "loyalty" && id && !loyaltyProfile && !loyaltyLoading) {
-      setLoyaltyLoading(true);
-      getLoyaltyProfile(id)
-        .then(setLoyaltyProfile)
-        .catch(console.error)
-        .finally(() => setLoyaltyLoading(false));
-    }
-  }, [activeTab, id, loyaltyProfile, loyaltyLoading]);
 
   // Options Logic
   const orgNodeMap = useMemo(() => new Map(orgNodes.map(n => [n.id, n])), [orgNodes]);
@@ -528,35 +517,7 @@ export default function EditUserPage() {
       {
         id: "loyalty",
         label: "Лояльность",
-        content: (
-          <TabContent centerWhenEmpty isEmpty={!loyaltyLoading && !loyaltyProfile}>
-            {loyaltyLoading && (
-              <div className="text-sm text-muted-foreground">Загрузка...</div>
-            )}
-            {!loyaltyLoading && !loyaltyProfile && (
-              <EmptyState title="Нет данных" description="Профиль лояльности не найден для этого пользователя." />
-            )}
-            {!loyaltyLoading && loyaltyProfile && (
-              <div className="space-y-1">
-                <FieldRow label="Уровень">
-                  <Input value={loyaltyProfile.level || "—"} disabled />
-                </FieldRow>
-                <FieldRow label="Теги">
-                  <Input value={loyaltyProfile.tags?.length ? loyaltyProfile.tags.join(", ") : "—"} disabled />
-                </FieldRow>
-                <FieldRow label="Скидка">
-                  <Input value={`${loyaltyProfile.discount ?? 0}%`} disabled />
-                </FieldRow>
-                <FieldRow label="Мотивационная скидка">
-                  <Input value={`${loyaltyProfile.motivationDiscount ?? 0}%`} disabled />
-                </FieldRow>
-                <FieldRow label="Итого скидка">
-                  <Input value={`${loyaltyProfile.totalDiscount ?? 0}%`} disabled />
-                </FieldRow>
-              </div>
-            )}
-          </TabContent>
-        )
+        content: <LoyaltyTab userId={id} />
       }
     ];
 

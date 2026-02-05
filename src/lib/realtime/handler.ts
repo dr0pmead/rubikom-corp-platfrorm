@@ -41,6 +41,10 @@ export function handleRealtimeMessage(message: RealtimeMessage) {
         return;
     }
 
+    if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('rplus:event', { detail: { type, payload } }));
+    }
+
     // 3. Execution by Category
     switch (descriptor.category) {
         case 'invalidation':

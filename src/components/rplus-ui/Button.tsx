@@ -1,7 +1,7 @@
 "use client";
 
 import React, { forwardRef } from "react";
-import { Button as GravityButton, ButtonProps as GravityButtonProps } from "@gravity-ui/uikit";
+import { Button as GravityButton, type ButtonButtonProps as GravityButtonProps } from "@gravity-ui/uikit";
 import { cn } from "@/lib/utils";
 
 /**

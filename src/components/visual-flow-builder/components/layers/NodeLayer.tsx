@@ -1,5 +1,5 @@
 import React, { memo } from 'react';
-import { VisualNode } from '../engine/LayoutEngine.types';
+import { VisualNode } from '../../engine/LayoutEngine.types';
 import { NodeCard } from '../NodeCard';
 import { useNodeCatalog } from '../../store/catalog';
 

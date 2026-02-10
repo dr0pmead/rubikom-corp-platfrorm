@@ -37,7 +37,7 @@ export class RealtimeClient {
         }
 
         this.ws.onopen = () => {
-            console.log('[Realtime] Connected');
+            console.debug('[Realtime] Connected');
             this.retryCount = 0;
         };
 
@@ -51,7 +51,7 @@ export class RealtimeClient {
         };
 
         this.ws.onclose = () => {
-            console.log('[Realtime] Disconnected');
+            console.debug('[Realtime] Disconnected');
             this.ws = null;
             this.scheduleReconnect();
         };

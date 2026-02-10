@@ -71,7 +71,7 @@ function handlePresence(descriptor: EventDescriptor, payload: unknown) {
         const p = payload as { userIds: string[] };
         if (Array.isArray(p.userIds)) {
             store.setSnapshot(p.userIds);
-            console.log('[Realtime] Presence Snapshot:', p.userIds.length, 'users');
+            console.debug('[Realtime] Presence Snapshot:', p.userIds.length, 'users');
         }
         return;
     }
@@ -88,7 +88,7 @@ function handlePresence(descriptor: EventDescriptor, payload: unknown) {
 }
 
 function handleInvalidation(descriptor: EventDescriptor, payload: unknown) {
-    console.log('[Realtime] Invalidation Signal:', descriptor.target, payload);
+    console.debug('[Realtime] Invalidation Signal:', descriptor.target, payload);
     if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('rplus:invalidate', { detail: { target: descriptor.target } }));
     }
@@ -97,7 +97,7 @@ function handleInvalidation(descriptor: EventDescriptor, payload: unknown) {
 function handleNotification(descriptor: EventDescriptor, payload: unknown) {
     void descriptor;
     const text = getPayloadText(payload) || 'Notification';
-    console.log('[Realtime] Notification:', text);
+    console.debug('[Realtime] Notification:', text);
     if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('rplus:notify', { detail: { text, type: getPayloadType(payload) } }));
     }

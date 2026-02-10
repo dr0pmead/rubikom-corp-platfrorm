@@ -23,7 +23,7 @@ export interface StructuralDimensions {
 
 export interface LayoutAnchor {
     id: string;
-    type: 'root' | 'node' | 'slot' | 'bus' | 'branch-start' | 'merge-input' | 'value-anchor' | 'virtual' | 'merge';
+    type: 'root' | 'node' | 'slot' | 'bus' | 'branch-start' | 'merge-input' | 'value-anchor' | 'virtual' | 'merge' | 'loop-exit';
     x: number;
     y: number;
     // Logical linkage (optional, for debugging)
@@ -44,14 +44,14 @@ export interface LayoutBus {
 export interface LayoutRoute {
     id: string;
     points: { x: number; y: number }[];
-    type: 'straight' | 'elbow' | 'bus';
+    type: 'straight' | 'elbow' | 'bus' | 'loop-back';
 }
 
 export interface VisualNode {
     id: string;      // The Logical ID (e.g. Node ID or Branch ID)
     layoutId: string; // Unique Layout ID
     anchorId: string; // The Anchor this node is attached to
-    type: 'action' | 'condition' | 'condition-value' | 'start' | 'end';
+    type: 'action' | 'condition' | 'condition-value' | 'start' | 'end' | 'loop';
 
     // Calculated Visual Coordinates
     x: number;

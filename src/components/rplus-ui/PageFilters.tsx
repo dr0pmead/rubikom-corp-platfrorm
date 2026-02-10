@@ -67,16 +67,16 @@ export function PageFilters({ className, search, filters }: PageFiltersProps) {
             }
             : undefined;
           return (
-            <Select
-              key={filter.id}
-              label={filter.label}
-              size="l"
-              value={filter.value}
-              options={filter.options.map((option) => ({ value: option.value, label: option.label }))}
-              onChange={(value) => filter.onChange(value)}
-              className={cn("w-[220px]", filter.className)}
-              style={style}
-            />
+            <div key={filter.id} style={style}>
+              <Select
+                label={filter.label}
+                size="l"
+                value={filter.value}
+                options={filter.options.map((option) => ({ value: option.value, label: option.label }))}
+                onChange={(value) => filter.onChange(value)}
+                className={cn("w-full", filter.className)}
+              />
+            </div>
           );
         }
 

@@ -26,7 +26,7 @@ type TenureRunResult = {
 export default function LoyaltySystemPage() {
   const router = useRouter();
   const params = useParams();
-  const { text } = useTranslation("loyalty");
+  const { text } = useTranslation();
 
   const ruleId = String(params?.id ?? "");
   const [runningNow, setRunningNow] = useState(false);
@@ -95,7 +95,7 @@ export default function LoyaltySystemPage() {
     : text("loyalty", "system_tenure_list_key");
 
   const listKey = isMotivational ? "motivational_tiers" : "loyalty_levels";
-  const listFields = isMotivational ? "name, discount, min_points" : "name, discount, years";
+  const listFields = isMotivational ? "min_points (as name), discount" : "name, discount, years";
   const baseLabel = isMotivational ? "none" : "base";
 
   const lastRunLabel = isMotivational
@@ -127,7 +127,7 @@ export default function LoyaltySystemPage() {
         description={pageDesc}
         onBack={() => router.push("/admin/loyalty")}
         actions={
-          <Button variant="outline" onClick={handleRunNow} disabled={runningNow}>
+          <Button view="outlined" onClick={handleRunNow} disabled={runningNow}>
             {text("loyalty", "btn_run_now")}
           </Button>
         }

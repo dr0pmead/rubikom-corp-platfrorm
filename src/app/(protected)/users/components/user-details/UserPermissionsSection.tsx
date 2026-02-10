@@ -130,12 +130,12 @@ export function UserPermissionsSection({
                                                 <div className="min-w-0 flex-1">
                                                     <div className="flex items-center gap-2">
                                                         <div className={cn("text-[13px] font-medium leading-tight", isAllowed ? "text-foreground" : "text-muted-foreground/80")}>
-                                                            {getPermissionText(p.id, p.title)}
+                                                            {getPermissionText(p.id, p.title ?? undefined)}
                                                         </div>
                                                         {overrideValue && (
                                                             <div className={cn(
                                                                 "h-1.5 w-1.5 rounded-full shrink-0",
-                                                                overrideValue.effect === "allow" ? "bg-green-500 shadow-[0_0_4px_rgba(34,197,94,0.6)]" : "bg-destructive shadow-[0_0_4px_rgba(239,68,68,0.6)]"
+                                                                overrideValue.effect === "ALLOW" ? "bg-green-500 shadow-[0_0_4px_rgba(34,197,94,0.6)]" : "bg-destructive shadow-[0_0_4px_rgba(239,68,68,0.6)]"
                                                             )} />
                                                         )}
                                                     </div>
@@ -153,8 +153,8 @@ export function UserPermissionsSection({
                                                                 onCheckedChange={(v) => onSetOverride(p.id, v)}
                                                                 className={cn(
                                                                     "scale-75 data-[state=checked]:bg-primary",
-                                                                    overrideValue?.effect === "deny" && "data-[state=unchecked]:bg-destructive",
-                                                                    overrideValue?.effect === "allow" && "data-[state=checked]:bg-green-500"
+                                                                    overrideValue?.effect === "DENY" && "data-[state=unchecked]:bg-destructive",
+                                                                    overrideValue?.effect === "ALLOW" && "data-[state=checked]:bg-green-500"
                                                                 )}
                                                             />
                                                             {overrideValue && (

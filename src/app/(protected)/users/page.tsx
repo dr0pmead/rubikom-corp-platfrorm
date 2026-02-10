@@ -155,7 +155,7 @@ export default function UsersPage() {
       const fullCells = { ...baseCells, ...customCells };
 
       // Filter cells in order of tableColumns
-      const cells = tableColumns.map(col => fullCells[col.id] || { type: "text", text: "" });
+      const cells = tableColumns.map(col => (fullCells as Record<string, any>)[col.id] || { type: "text", text: "" });
 
       return {
         id: u.userId,
@@ -167,13 +167,13 @@ export default function UsersPage() {
 
   return (
     <AccessGate
-      capability={[Permissions.USERS_MANAGE, Permissions.USERS_READ]}
+      capability={[Permissions.USERS_MANAGE, Permissions.USERS_VIEW]}
       fallback={
         <div className="p-8 flex flex-col items-center justify-center h-full text-center">
           <Text variant="header-2" color="danger">Access Denied</Text>
           <Text color="secondary" className="mt-2">You do not have the required permissions to view this page.</Text>
           <div className="mt-4 p-4 bg-muted rounded text-left text-xs font-mono max-w-md overflow-auto">
-            <div>Required: {Permissions.USERS_MANAGE} OR {Permissions.USERS_READ}</div>
+            <div>Required: {Permissions.USERS_MANAGE} OR {Permissions.USERS_VIEW}</div>
             <div>Available: {JSON.stringify(currentPermissions)}</div>
           </div>
         </div>
@@ -230,22 +230,18 @@ export default function UsersPage() {
           </div>
         }
       >
-        <div className="flex-1 min-h-0 flex flex-col">
-          <div className="flex-1 overflow-hidden rounded-xl border border-border bg-card">
-            <RegistryTable
-              columns={tableColumns}
-              rows={rows}
-              emptyState={
-                <EmptyState
-                  title="Пользователи не найдены"
-                  description="Нет сотрудников, соответствующих критериям поиска."
-                  action={<Button onClick={() => setReloadToken(x => x + 1)}>Обновить</Button>}
-                />
-              }
-              className="h-full border-0"
+        <RegistryTable
+          columns={tableColumns}
+          rows={rows}
+          emptyState={
+            <EmptyState
+              title="Пользователи не найдены"
+              description="Нет сотрудников, соответствующих критериям поиска."
+              action={<Button onClick={() => setReloadToken(x => x + 1)}>Обновить</Button>}
             />
-          </div>
-        </div>
+          }
+          className="h-full border-0"
+        />
 
         <RegistryTableSettings
           open={settingsOpen}

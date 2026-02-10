@@ -212,7 +212,7 @@ export default function CreateUserFieldPage() {
                 ]}
                 onSave={handleSave}
                 isSaving={isSaving}
-                isLoading={false}
+
             >
                 <div className="flex items-center gap-1 border-b border-border/40 px-6 bg-card sticky top-0 z-10">
                     <button

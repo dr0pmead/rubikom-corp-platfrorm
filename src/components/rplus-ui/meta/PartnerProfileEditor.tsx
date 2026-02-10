@@ -47,10 +47,12 @@ function DynamicSelectField({
                 }
             } catch { }
 
-            // 2. List Reference
+            // 2. List Reference (from optionsJson or dataSource)
             try {
-                if (field.referenceSourceJson) {
-                    const ref = JSON.parse(field.referenceSourceJson);
+                const opts = field.optionsJson ? JSON.parse(field.optionsJson) : {};
+                const refSource = opts.referenceSource || opts.dataSource;
+                if (refSource) {
+                    const ref = typeof refSource === 'string' ? JSON.parse(refSource) : refSource;
                     if (ref.listId) {
                         setLoading(true);
                         try {
@@ -158,7 +160,7 @@ export function PartnerProfileEditor({
                         multiple={isMultiple}
                         maxFiles={maxFiles}
                         description={field.key === "logo" ? undefined : description}
-                        accept={field.accept}
+                        accept={options.accept}
                     />
                 </FormRow>
             );
@@ -169,7 +171,6 @@ export function PartnerProfileEditor({
             return (
                 <FormRow key={fieldKey} {...commonFormRowPropsWithoutKey}>
                     <SwitchCard
-                        label={label}
                         // Use description inside SwitchCard if provided, or empty? 
                         // FormRow handles the main description. SwitchCard usually is "Title + Desc".
                         // To avoid duplication, we might pass a generic label like "Включено" or use the field title again if appropriate.

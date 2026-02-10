@@ -9,7 +9,7 @@ import { useTranslation } from "@/components/providers/i18n-provider";
 
 export default function LoyaltyRulesPage() {
   const router = useRouter();
-  const { text } = useTranslation("loyalty");
+  const { text } = useTranslation();
 
   return (
     <AccessGate capability={[Permissions.LOYALTY_GRAPH_RULES_READ]}>

@@ -50,7 +50,7 @@ export function CustomFieldInput({
   onDownload,
 }: CustomFieldInputProps) {
   const options = useMemo(() => parseHrFieldOptions(field.optionsJson), [field.optionsJson]);
-  const placeholder = options.placeholder || field.placeholder;
+  const placeholder = options.placeholder || field.placeholder || undefined;
   const maxLength = field.maxLength ?? undefined;
   const minLength = field.minLength ?? undefined;
   const dataSource = options.dataSource;
@@ -237,6 +237,19 @@ export function CustomFieldInput({
     );
   }
 
+  if (field.type === "date") {
+    return (
+      <input
+        type="date"
+        className="w-full rounded-md border border-border bg-transparent px-3 py-2 text-sm"
+        value={value == null ? "" : String(value)}
+        onChange={(e) => onChange(e.target.value)}
+        disabled={!canEdit}
+        placeholder={placeholder}
+      />
+    );
+  }
+
   return (
     <TextInput
       value={value == null ? "" : String(value)}
@@ -256,7 +269,7 @@ export function CustomFieldInput({
       placeholder={placeholder}
       size="l"
       view="normal"
-      type={field.type === "number" ? "number" : field.type === "date" ? "date" : "text"}
+      type={field.type === "number" ? "number" : "text"}
       disabled={!canEdit}
       controlProps={{
         maxLength,

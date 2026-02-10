@@ -47,7 +47,6 @@ export function RealtimeProvider() {
 
         const handleNotify = (e: Event) => {
             const detail = (e as CustomEvent).detail;
-            console.log('[Realtime UI Notification]', detail.text);
         };
 
         window.addEventListener('rplus:invalidate', handleInvalidate);

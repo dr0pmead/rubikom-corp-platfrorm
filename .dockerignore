@@ -1,0 +1,12 @@
+node_modules
+.next
+.git
+*.md
+.env*.local
+certs
+scripts
+.playwright
+test-results
+playwright-report
+.agent
+.gemini

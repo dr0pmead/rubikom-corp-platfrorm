@@ -34,7 +34,6 @@ export interface InteractionState {
     draggedNodeType?: FlowNode['type']; // For DRAGGING_PALETTE
 
     dragStartPointer?: { x: number; y: number };
-    dragStartPointer?: { x: number; y: number };
     currentPointer?: { x: number; y: number }; // Local logic coordinates
     screenPointer?: { x: number; y: number };  // Screen visual coordinates
     dragOffset?: { x: number; y: number };     // Offset from mouse to node top-left (screen)

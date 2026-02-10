@@ -3,7 +3,7 @@ import { ReactNode } from "react";
 import { TabContentSkeleton } from "./FieldRowSkeleton";
 
 interface TabContentProps {
-    children: ReactNode;
+    children?: ReactNode;
     /**
      * If true, content will be centered when empty.
      * If false, content will always be left-aligned.

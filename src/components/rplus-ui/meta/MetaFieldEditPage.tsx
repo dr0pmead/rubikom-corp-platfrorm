@@ -346,7 +346,7 @@ export function MetaFieldEditPage({
                                 </FormRow>
 
                                 <FormRow label="Sort order">
-                                    <Input type="number" value={sortOrder} onUpdate={(v) => setSortOrder(Number(v))} disabled={isLocked} />
+                                    <Input type="number" value={String(sortOrder)} onUpdate={(v) => setSortOrder(Number(v))} disabled={isLocked} />
                                 </FormRow>
 
                                 <div className="h-px bg-border/50 my-4" />
@@ -411,7 +411,7 @@ export function MetaFieldEditPage({
     );
 
     if (permissions && permissions.length > 0) {
-        return <AccessGate capability={permissions}>{content}</AccessGate>;
+        return <AccessGate capability={permissions as any}>{content}</AccessGate>;
     }
 
     return content;

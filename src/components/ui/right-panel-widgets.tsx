@@ -2,6 +2,7 @@
 
 import { Icon } from '@gravity-ui/uikit';
 import { Persons, Gift } from '@gravity-ui/icons';
+import { motion } from 'framer-motion';
 
 interface OnlineEmployee {
     name: string;
@@ -16,7 +17,7 @@ interface OnlineEmployeesProps {
 
 export function OnlineEmployees({ employees, totalCount }: OnlineEmployeesProps) {
     return (
-        <div
+        <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.3, ease: "easeOut", delay: 0.1 }}
@@ -55,7 +56,7 @@ export function OnlineEmployees({ employees, totalCount }: OnlineEmployeesProps)
                     </div>
                 )}
             </div>
-        </div>
+        </motion.div>
     );
 }
 
@@ -72,7 +73,7 @@ interface BirthdaysProps {
 
 export function Birthdays({ birthdays }: BirthdaysProps) {
     return (
-        <div
+        <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.3, ease: "easeOut", delay: 0.15 }}
@@ -103,6 +104,6 @@ export function Birthdays({ birthdays }: BirthdaysProps) {
                     </div>
                 ))}
             </div>
-        </div>
+        </motion.div>
     );
 }

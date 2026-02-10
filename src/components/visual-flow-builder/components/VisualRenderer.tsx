@@ -2,7 +2,7 @@
 import React, { memo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { LayoutResult, VisualNode, LayoutRoute, LayoutBus, LayoutAnchor } from '../engine/LayoutEngine.types';
-import { RenderState, RenderNodeState } from '../engine/RenderState.types';
+import { RenderState, RenderNodeState, RenderPathState } from '../engine/RenderState.types';
 import { NodeCard } from './NodeCard'; // We use NodeCard directly, bypassing recursive LogicNode/LoopNode
 import { FlowNode } from '../types';
 import { cn } from '@/lib/utils';
@@ -24,7 +24,7 @@ interface VisualRendererProps {
 // --- STABLE ANIMATION CONFIG ---
 // Commercial-Grade: Fast, rigid, mechanical feel. No "Jelly".
 const SYNC_TRANSITION = {
-    type: "spring",
+    type: "spring" as const,
     damping: 30,
     stiffness: 350,
     mass: 1
@@ -136,7 +136,7 @@ const VisualNodeComponent = memo((props: {
 
 
     // Special Case: Condition Values (Internal Logic) OR No Animation flag
-    if (nodeState.type === 'condition-value' || !nodeState.animate) {
+    if (nodeState.type === 'condition-value' || nodeState.phase === 'idle') {
         return (
             <motion.div
                 // CRITICAL LAYOUT FIX: No LayoutId. Strict absolute positioning.
@@ -267,7 +267,7 @@ const VisualNodeComponent = memo((props: {
                     canDrag={!isStartEnd}
                     onDelete={props.onDelete}
                     onInlineRename={props.onInlineRename}
-                    onInlineRename={props.onInlineRename}
+
                     onOpenSettings={props.onOpenSettings}
                     selected={isSelected} // Pass down selection
                     definition={definition}

@@ -37,6 +37,7 @@ export interface FlowNode {
     next?: string; // Standard linear next
     branches?: FlowBranch[]; // For decision nodes (gateway)
     children?: string[]; // For group nodes
+    bodyRootId?: string; // For loop nodes
 }
 
 

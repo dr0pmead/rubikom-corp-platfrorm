@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 
-// Allow self-signed certificates in development
-// Forced for debugging - if this works, we need to set it in env
-process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
-console.log("[Middleware] SSL Validation Disabled (NODE_TLS_REJECT_UNAUTHORIZED=0)");
+// Allow self-signed certificates in development only
+if (process.env.NODE_ENV !== "production") {
+  process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
+}
 
 function normalizeApiOrigin(value: string | undefined): string {
   const raw = (value ?? "").trim().replace(/\/+$/, "");
@@ -12,7 +12,10 @@ function normalizeApiOrigin(value: string | undefined): string {
 }
 
 function getApiOrigin(req: NextRequest): string {
+  // Middleware runs server-side only — prefer internal URL (direct to gateway inside k8s)
   const fromEnv =
+    normalizeApiOrigin(process.env.API_URL) ||
+    normalizeApiOrigin(process.env.RPLUS_API_URL) ||
     normalizeApiOrigin(process.env.NEXT_PUBLIC_API_URL) ||
     normalizeApiOrigin(process.env.NEXT_PUBLIC_RPLUS_API_URL);
 
@@ -83,7 +86,7 @@ async function tryRefresh(req: NextRequest): Promise<string[] | null> {
   }
 }
 
-// ... imports
+
 
 // Add imports for i18n (inline consts to avoid import issues in edge runtime if config imports node stuff)
 const DEFAULT_LANG = 'ru';

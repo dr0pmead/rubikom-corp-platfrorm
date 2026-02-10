@@ -1,7 +1,5 @@
 ﻿import type { RegistryColumn, RegistryRowModel } from "@/components/rplus-ui/registry/types";
 import type { IntegrationItem } from "./integration.types";
-import type { RegistryColumn, RegistryRowModel } from "@/components/rplus-ui/registry/types";
-import type { IntegrationItem } from "./integration.types";
 
 export function getIntegrationRegistryColumns(text: (keyset: string, key: string, params?: any) => string): RegistryColumn[] {
   return [

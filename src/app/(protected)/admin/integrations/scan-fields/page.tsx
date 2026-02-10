@@ -69,8 +69,7 @@ export default function ScanFieldsPage() {
       setUnknownKeys(data.unknownKeys ?? []);
       setSources(sourceData);
       return data.items ?? [];
-    } catch (e) {
-      console.error(e);
+    } catch {
       toast.error(text("integrations", "error_fields_load") || "Failed to load fields");
       return [];
     } finally {
@@ -79,23 +78,11 @@ export default function ScanFieldsPage() {
   };
 
   useEffect(() => {
-    // Initial load + Deep link handling
-    console.log("ScanFieldsPage: Initializing reload...");
     reload().then((loadedFields) => {
       const openKey = searchParams?.get("open");
-      console.log("ScanFieldsPage: Loaded fields:", loadedFields.length);
-      console.log("ScanFieldsPage: Search param 'open':", openKey);
-
       if (openKey && loadedFields.length > 0) {
         const found = loadedFields.find(f => f.key === openKey);
-        console.log("ScanFieldsPage: Found field:", found);
-
-        if (found) {
-          console.log("ScanFieldsPage: Opening drawer for field:", found.key);
-          handleRowClick(found);
-        } else {
-          console.warn("ScanFieldsPage: Field not found for key:", openKey);
-        }
+        if (found) handleRowClick(found);
       }
     });
   }, [searchParams]);
@@ -115,9 +102,8 @@ export default function ScanFieldsPage() {
   };
 
   const handleRowClick = (item: ScanFieldAdminItem) => {
-    console.log("ScanFieldsPage: handleRowClick called for item:", item.key);
     setIsCreate(false);
-    setActiveItem({ ...item }); // Clone to avoid direct mutation
+    setActiveItem({ ...item });
     setDrawerOpen(true);
   };
   // Handles
@@ -180,28 +166,20 @@ export default function ScanFieldsPage() {
     return fields.map(field => ({
       id: field.key,
       cells: [
-        { type: "text", text: field.title || field.key, tone: "strong" },
-        { type: "text", text: field.key },
-        { type: "text", text: field.group },
-        { type: "text", text: field.type },
-        { type: "text", text: field.resolver },
-        { type: "text", text: String(field.sortOrder ?? 0), align: "right" },
-        { type: "text", text: field.isAdvanced ? text("common", "yes") : "" },
-        { type: "text", text: field.isEnabled ? text("common", "yes") : text("common", "no"), tone: field.isEnabled ? "default" : "critical" },
+        { type: "text" as const, text: field.title || field.key, tone: "strong" as const },
+        { type: "text" as const, text: field.key },
+        { type: "text" as const, text: field.group ?? "" },
+        { type: "text" as const, text: field.type ?? "" },
+        { type: "text" as const, text: field.resolver ?? "" },
+        { type: "text" as const, text: String(field.sortOrder ?? 0), align: "right" as const },
+        { type: "text" as const, text: field.isAdvanced ? text("common", "yes") : "" },
+        { type: "text" as const, text: field.isEnabled ? text("common", "yes") : text("common", "no"), tone: field.isEnabled ? "default" as const : "muted" as const },
       ],
-      onOpen: () => {
-        console.log("ScanFieldsPage: Row callback triggered for:", field.key);
-        handleRowClick(field);
-      }
+      onOpen: () => handleRowClick(field)
     }));
   }, [fields, text]);
 
-  // Debug: Log generated rows to verify IDs and structure
-  useEffect(() => {
-    if (rows.length > 0) {
-      console.log("ScanFieldsPage: Generated rows:", rows.map(r => ({ id: r.id, hasOnOpen: !!r.onOpen })));
-    }
-  }, [rows]);
+
 
   const columns: RegistryColumn[] = useMemo(() => [
     { id: "title", label: text("integrations", "col_title"), width: "1fr" },
@@ -219,7 +197,6 @@ export default function ScanFieldsPage() {
       <PageShell
         title={text("integrations", "scan_fields_title")}
         variant="transparent"
-        isLoading={loading}
         actions={
           <div className="flex items-center gap-2">
             <ActionMenu
@@ -248,7 +225,6 @@ export default function ScanFieldsPage() {
                     label: (text("integrations", "cleanup_unknown") || "Remove unknown keys") + ` (${unknownKeys.length})`,
                     icon: TrashBin,
                     onClick: handleCleanupUnknown,
-                    tone: "critical"
                   }
                 ] : []
               ]}
@@ -309,7 +285,7 @@ export default function ScanFieldsPage() {
               <Button view="flat" onClick={() => setConfirmDeleteOpen(false)}>
                 {text("common", "cancel")}
               </Button>
-              <Button view="action" tone="critical" disabled={isDeleting} onClick={handleDelete}>
+              <Button view="action" className="bg-destructive hover:bg-destructive/90" disabled={isDeleting} onClick={handleDelete}>
                 {isDeleting ? text("common", "deleting") : text("common", "reset_delete")}
               </Button>
             </div>

@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { AccessGate } from "@/components/auth/AccessGate";
-import { Permissions } from "@/lib/access/permissions";
+import { Permissions, type Permission } from "@/lib/access/permissions";
 import { TabContent } from "@/components/rplus-ui/TabContent";
 import { EmptyState } from "@/components/rplus-ui/EmptyState";
 import { FieldRow } from "@/components/rplus-ui/FieldRow";
 import { Input } from "@/components/rplus-ui/Input";
 import { Button } from "@/components/rplus-ui/Button";
+import { Select } from "@/components/rplus-ui/Select";
 import { toast } from "@/lib/toast";
 import {
     getLoyaltyProfile,
@@ -21,6 +22,15 @@ import {
 import { useAuthStore } from "@/lib/auth/store";
 import { cn } from "@/lib/utils";
 
+// Source types that affect leaderboard categorization
+const SOURCE_TYPE_OPTIONS = [
+    { value: "activity", label: "Активность (лидерборд)" },
+    { value: "manual", label: "Ручное начисление" },
+    { value: "bonus", label: "Бонус" },
+    { value: "reward", label: "Награда" },
+    { value: "adjustment", label: "Корректировка" },
+];
+
 interface LoyaltyTabProps {
     userId: string;
 }
@@ -29,6 +39,7 @@ export function LoyaltyTab({ userId }: LoyaltyTabProps) {
     const [profile, setProfile] = useState<LoyaltyProfileResponse | null>(null);
     const [transactions, setTransactions] = useState<LoyaltyTransaction[]>([]);
     const [monthlyPoints, setMonthlyPoints] = useState<MonthlyPointsResponse | null>(null);
+    const [prevMonthPoints, setPrevMonthPoints] = useState<MonthlyPointsResponse | null>(null);
     const [loading, setLoading] = useState(true);
     const [transactionsLoading, setTransactionsLoading] = useState(false);
 
@@ -36,7 +47,9 @@ export function LoyaltyTab({ userId }: LoyaltyTabProps) {
     const [showAccrueModal, setShowAccrueModal] = useState(false);
     const [accrueAmount, setAccrueAmount] = useState("");
     const [accrueDesc, setAccrueDesc] = useState("");
+    const [accrueSourceType, setAccrueSourceType] = useState("activity"); // Default to activity for leaderboard
     const [accruing, setAccruing] = useState(false);
+    const [accrueBackdated, setAccrueBackdated] = useState(false);
 
     const permissions = useAuthStore((s) => s.permissions);
     const isRoot = permissions.includes("*") || permissions.includes("system:root");
@@ -57,12 +70,17 @@ export function LoyaltyTab({ userId }: LoyaltyTabProps) {
         if (!isRoot) return;
         setTransactionsLoading(true);
         try {
-            const [txData, mpData] = await Promise.all([
+            const now = new Date();
+            const prevMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+
+            const [txData, mpData, prevMpData] = await Promise.all([
                 getLoyaltyTransactions(userId, { pageSize: 20 }),
-                getMonthlyPoints(userId, new Date().getFullYear(), new Date().getMonth() + 1),
+                getMonthlyPoints(userId, now.getFullYear(), now.getMonth() + 1),
+                getMonthlyPoints(userId, prevMonth.getFullYear(), prevMonth.getMonth() + 1),
             ]);
             setTransactions(txData.transactions);
             setMonthlyPoints(mpData);
+            setPrevMonthPoints(prevMpData);
         } catch (e) {
             console.error("Failed to load transactions", e);
         } finally {
@@ -85,20 +103,31 @@ export function LoyaltyTab({ userId }: LoyaltyTabProps) {
 
         setAccruing(true);
         try {
+            // Calculate previous month if backdating
+            const now = new Date();
+            const prevMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+
             const result = await accruePoints({
                 userId,
                 amount,
-                description: accrueDesc || undefined,
-                source: "admin_manual",
-                sourceType: "manual",
+                description: accrueDesc || (accrueBackdated ? "Тестовое начисление (прошлый месяц)" : undefined),
+                source: accrueBackdated ? "admin_backdate" : "admin_manual",
+                sourceType: accrueSourceType,
                 sourceCategory: "admin",
+                ...(accrueBackdated ? {
+                    backdateYear: prevMonth.getFullYear(),
+                    backdateMonth: prevMonth.getMonth() + 1,
+                } : {}),
             });
 
             if (result.success) {
-                toast.success(`Начислено ${amount} баллов`);
+                const monthLabel = accrueBackdated ? ` за ${prevMonth.getMonth() + 1}/${prevMonth.getFullYear()}` : "";
+                toast.success(`Начислено ${amount} баллов${monthLabel}`);
                 setShowAccrueModal(false);
                 setAccrueAmount("");
                 setAccrueDesc("");
+                setAccrueSourceType("activity");
+                setAccrueBackdated(false);
                 // Reload data
                 void loadProfile();
                 void loadTransactions();
@@ -153,7 +182,7 @@ export function LoyaltyTab({ userId }: LoyaltyTabProps) {
             </div>
 
             {/* Admin Section - Points & Transactions */}
-            <AccessGate capability="system:root" fallback={null}>
+            <AccessGate capability={"system:root" as Permission} fallback={null}>
                 <div className="mt-6 pt-6 border-t border-border/40">
                     <div className="flex items-center justify-between mb-4">
                         <div className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
@@ -177,6 +206,26 @@ export function LoyaltyTab({ userId }: LoyaltyTabProps) {
                                 </div>
                                 <div>
                                     <span className="text-lg">{monthlyPoints.transactionCount}</span>
+                                    <span className="text-sm text-muted-foreground ml-1">транзакций</span>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Previous Month Summary - for motivational testing */}
+                    {prevMonthPoints && (
+                        <div className="rounded-lg border border-border/40 bg-amber-500/10 p-4 mb-4">
+                            <div className="text-xs text-muted-foreground mb-2">
+                                Баллы за прошлый месяц ({prevMonthPoints.month}/{prevMonthPoints.year})
+                                <span className="ml-2 text-amber-600 text-[10px] uppercase font-semibold">для пересчёта</span>
+                            </div>
+                            <div className="flex gap-6">
+                                <div>
+                                    <span className="text-2xl font-bold">{prevMonthPoints.totalPoints}</span>
+                                    <span className="text-sm text-muted-foreground ml-1">баллов</span>
+                                </div>
+                                <div>
+                                    <span className="text-lg">{prevMonthPoints.transactionCount}</span>
                                     <span className="text-sm text-muted-foreground ml-1">транзакций</span>
                                 </div>
                             </div>
@@ -248,6 +297,14 @@ export function LoyaltyTab({ userId }: LoyaltyTabProps) {
                                     placeholder="100"
                                 />
                             </FieldRow>
+                            <FieldRow label="Тип начисления" required>
+                                <Select
+                                    value={accrueSourceType}
+                                    onChange={setAccrueSourceType}
+                                    options={SOURCE_TYPE_OPTIONS}
+                                    placeholder="Выберите тип"
+                                />
+                            </FieldRow>
                             <FieldRow label="Описание">
                                 <Input
                                     value={accrueDesc}
@@ -255,9 +312,21 @@ export function LoyaltyTab({ userId }: LoyaltyTabProps) {
                                     placeholder="Причина начисления"
                                 />
                             </FieldRow>
+                            <div className="flex items-center gap-2 mt-2">
+                                <input
+                                    type="checkbox"
+                                    id="backdate-checkbox"
+                                    checked={accrueBackdated}
+                                    onChange={(e) => setAccrueBackdated(e.target.checked)}
+                                    className="h-4 w-4 rounded border-border"
+                                />
+                                <label htmlFor="backdate-checkbox" className="text-sm text-muted-foreground cursor-pointer">
+                                    За прошлый месяц (для теста мотивации)
+                                </label>
+                            </div>
                         </div>
                         <div className="flex justify-end gap-2 mt-6">
-                            <Button variant="outline" onClick={() => setShowAccrueModal(false)}>
+                            <Button view="flat" onClick={() => setShowAccrueModal(false)}>
                                 Отмена
                             </Button>
                             <Button onClick={handleAccrue} disabled={accruing}>

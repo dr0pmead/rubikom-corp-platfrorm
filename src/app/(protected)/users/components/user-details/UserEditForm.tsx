@@ -59,9 +59,6 @@ export function UserEditForm({ user, canManageUsers, isViewingSelf }: UserEditFo
         setIsSaving(true);
         try {
             await updateUser(user.userId, {
-                firstName,
-                lastName,
-                middleName: draft.middleName.trim() ? draft.middleName.trim() : null,
                 login,
                 email,
                 phone: phone || undefined,

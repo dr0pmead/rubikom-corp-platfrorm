@@ -14,7 +14,11 @@ import { listMetaLists } from "@/lib/meta/api";
 import { useIntegrations } from "../hooks/useIntegrations";
 import { useTranslation } from "@/components/providers/i18n-provider";
 
-// ... existing imports
+interface MetaListOption {
+  id: string;
+  key: string;
+  title: string;
+}
 
 export default function IntegrationListSyncTestPage() {
   const { integrations } = useIntegrations();
@@ -112,7 +116,7 @@ export default function IntegrationListSyncTestPage() {
     getIntegrationKeys(integrationId)
       .then((res) => {
         if (!active) return;
-        const items = res.items ?? [];
+        const items = (res.items ?? []) as any[];
         setIntegrationKeys(items);
         if (items.length === 1) {
           const first = items[0];

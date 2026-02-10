@@ -278,7 +278,7 @@ export default function ScanFieldDetailsPage({ params }: ScanFieldDetailsPagePro
     }));
   }, [sources.existingKeys]);
 
-  const configFields = useMemo(() => {
+  const configFields = useMemo((): { key: string; label: string; type: string; options?: SelectOption[]; loading?: boolean }[] => {
     if (resolver === "profile") {
       return [{ key: "path", label: "Profile field", type: "select", options: userProfileOptions }];
     }
@@ -320,11 +320,11 @@ export default function ScanFieldDetailsPage({ params }: ScanFieldDetailsPagePro
       <PageEdit
         title={isCreate ? text("integrations", "create_field_title") : (title || key)}
         isLoading={loading}
-        onBack={() => router.push("/admin/integrations/scan-fields")}
+        backUrl="/admin/integrations/scan-fields"
         actions={
           <>
             {!isCreate && (
-              <Button view="flat" tone="critical" onClick={() => setConfirmDeleteOpen(true)}>
+              <Button view="flat" className="text-destructive" onClick={() => setConfirmDeleteOpen(true)}>
                 <Icon data={TrashBin} size={16} />
               </Button>
             )}
@@ -446,7 +446,7 @@ export default function ScanFieldDetailsPage({ params }: ScanFieldDetailsPagePro
               <Button view="flat" onClick={() => setConfirmDeleteOpen(false)}>
                 {text("common", "cancel")}
               </Button>
-              <Button view="action" tone="critical" disabled={isDeleting} onClick={handleReset}>
+              <Button view="action" className="bg-destructive hover:bg-destructive/90" disabled={isDeleting} onClick={handleReset}>
                 {isDeleting ? text("common", "deleting") : text("common", "reset_delete")}
               </Button>
             </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, ReactNode } from 'react';
+import { motion } from 'framer-motion';
 
 interface CustomTooltipProps {
     content: string;
@@ -137,33 +138,33 @@ export function CustomTooltip({
                 {children}
             </div>
 
-            
-                {isVisible && (
-                    <div
-                        ref={tooltipRef}
-                        initial={{ opacity: 0, scale: 0.95 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        exit={{ opacity: 0, scale: 0.95 }}
-                        transition={{ duration: 0.15, ease: [0.4, 0, 0.2, 1] }}
-                        className="fixed z-[9999] pointer-events-none"
-                        style={{
-                            left: position.x + 'px',
-                            top: position.y + 'px',
-                            transform: useTransform
-                                ? (placement === 'right' ? 'translateY(-50%)' :
-                                    placement === 'left' ? 'translate(-100%, -50%)' :
-                                        placement === 'top' ? 'translate(-50%, -100%)' :
-                                            'translate(-50%, 0)')
-                                : 'none',
-                        }}
-                    >
-                        <div className="relative px-2.5 py-1.5 rounded-[10px] text-[12px] font-medium whitespace-nowrap bg-background text-foreground shadow-[0_4px_14px_0_rgba(0,0,0,0.1)]">
-                            {showArrow && <div className={getArrowClasses()} />}
-                            {content}
-                        </div>
+
+            {isVisible && (
+                <motion.div
+                    ref={tooltipRef}
+                    initial={{ opacity: 0, scale: 0.95 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.95 }}
+                    transition={{ duration: 0.15, ease: [0.4, 0, 0.2, 1] }}
+                    className="fixed z-[9999] pointer-events-none"
+                    style={{
+                        left: position.x + 'px',
+                        top: position.y + 'px',
+                        transform: useTransform
+                            ? (placement === 'right' ? 'translateY(-50%)' :
+                                placement === 'left' ? 'translate(-100%, -50%)' :
+                                    placement === 'top' ? 'translate(-50%, -100%)' :
+                                        'translate(-50%, 0)')
+                            : 'none',
+                    }}
+                >
+                    <div className="relative px-2.5 py-1.5 rounded-[10px] text-[12px] font-medium whitespace-nowrap bg-background text-foreground shadow-[0_4px_14px_0_rgba(0,0,0,0.1)]">
+                        {showArrow && <div className={getArrowClasses()} />}
+                        {content}
                     </div>
-                )}
-            
+                </motion.div>
+            )}
+
         </>
     );
 }

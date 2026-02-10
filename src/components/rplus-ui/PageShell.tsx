@@ -111,15 +111,9 @@ export function PageShell({
         </div>
       )}
 
-      {/* 2. Main Content Area - Rounded container matching Users Page */}
-      <div className={cn(
-        "flex-1 overflow-hidden flex flex-col min-h-0", // Context for scroll
-        isCard ? "rounded-2xl border border-border/40 bg-surface shadow-sm" : ""
-      )}>
-        {/* Scrollable Inner Area */}
-        <div className={cn("flex-1 p-0 flex flex-col h-full", isCard && "p-0")}>
-          {children}
-        </div>
+      {/* 2. Main Content Area - Always flexes to fill */}
+      <div className="flex-1 overflow-hidden flex flex-col min-h-0 h-full">
+        {children}
       </div>
     </div>
   );

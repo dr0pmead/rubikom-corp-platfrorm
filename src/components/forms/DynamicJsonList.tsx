@@ -106,9 +106,21 @@ export function DynamicJsonList({
             );
         }
 
+        if (field.type === "date") {
+            return (
+                <input
+                    type="date"
+                    className="w-full rounded-md border border-border bg-transparent px-3 py-2 text-sm"
+                    value={val ?? ""}
+                    onChange={(e) => updateEditField(field.key, e.target.value)}
+                    placeholder={field.placeholder || field.label}
+                />
+            );
+        }
+
         return (
             <Input
-                type={field.type === "date" ? "date" : field.type === "number" ? "number" : "text"}
+                type={field.type === "number" ? "number" : "text"}
                 value={val}
                 onUpdate={(v) => updateEditField(field.key, v)}
                 placeholder={field.placeholder || field.label}

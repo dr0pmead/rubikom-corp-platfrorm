@@ -23,10 +23,8 @@ export function UsersRailWidget({ visible, users: providedUsers }: UsersRailWidg
 
         // Fetch users and then their profiles to get avatars
         const loadData = async () => {
-            console.log("[UsersRail] Starting loadData...");
             try {
                 const res = await listUsers(undefined, 1, 20);
-                console.log("[UsersRail] listUsers result:", res?.items?.length);
                 if (!mounted) return;
 
                 // Map base user data from API
@@ -42,13 +40,10 @@ export function UsersRailWidget({ visible, users: providedUsers }: UsersRailWidg
                 // Parallel fetch of profiles for avatars
                 const enriched = await Promise.all(baseUsers.map(async (u) => {
                     try {
-                        console.log(`[UsersRail] Fetching profile for ${u.userId}`);
                         const profileRes = await getHrProfile(u.userId);
-                        console.log(`[UsersRail] Profile res for ${u.userId}:`, profileRes.status);
                         let avatarUrl: string | undefined;
                         if (profileRes.status === "ok" && profileRes.profile.photoFileId) {
                             avatarUrl = getHrFileUrl(u.userId, profileRes.profile.photoFileId);
-                            console.log(`[UsersRail] Avatar URL for ${u.userId}:`, avatarUrl);
                         }
                         return { ...u, avatarUrl };
                     } catch (e) {
@@ -58,7 +53,6 @@ export function UsersRailWidget({ visible, users: providedUsers }: UsersRailWidg
                 }));
 
                 if (mounted) {
-                    console.log("[UsersRail] Setting fetched users:", enriched.length);
                     setFetchedUsers(enriched);
                 }
             } catch (e) {

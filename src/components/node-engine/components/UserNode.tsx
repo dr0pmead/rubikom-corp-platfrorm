@@ -5,9 +5,10 @@ import { BaseNode } from '@/components/node-engine';
 import { Person } from '@gravity-ui/icons';
 
 // Example Custom Node
-export const UserNode = memo(({ data, selected }: any) => {
+export const UserNode = memo(({ data, selected, ...rest }: any) => {
     return (
         <BaseNode
+            {...rest}
             data={{ ...data, icon: Person }}
             selected={selected}
             className="w-[300px]"

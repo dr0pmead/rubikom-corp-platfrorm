@@ -124,15 +124,19 @@ export default function ListDetailsPage() {
       const values = parseValueJson(item.valueJson);
 
       const dynamicCells: RegistryCell[] = displayFields.map((field) => {
-        const val = values[field.key];
-        const text = formatCellValue(val);
-        return { type: "text", text, tone: "default" };
+        // For 'name' field, fallback to item.title if not in valueJson
+        let val = values[field.key];
+        if (field.key === "name" && (val === undefined || val === null || val === "")) {
+          val = item.title;
+        }
+        const cellText = formatCellValue(val);
+        return { type: "text", text: cellText, tone: "default" };
       });
 
       const cells: RegistryCell[] = [
         { type: "text", text: item.code, tone: "strong" },
         ...dynamicCells,
-        { type: "text", text: item.isActive ? text("common", "active") : text("common", "disabled"), tone: item.isActive ? "success" : "muted" },
+        { type: "text", text: item.isActive ? text("common", "active") : text("common", "disabled"), tone: item.isActive ? "default" : "muted" },
         { type: "text", text: String(item.order ?? 0), tone: "muted", align: "right" },
       ];
 
@@ -154,14 +158,14 @@ export default function ListDetailsPage() {
     const dynamicCols: RegistryColumn[] = displayFields.map((field) => ({
       id: field.key,
       label: field.title,
-      width: "minmax(150px, 1fr)",
+      width: "minmax(100px, 1fr)",
     }));
 
     return [
-      { id: "code", label: text("common", "code"), width: "auto" },
+      { id: "code", label: text("common", "code"), width: "minmax(80px, auto)" },
       ...dynamicCols,
-      { id: "status", label: text("common", "status"), width: "auto" },
-      { id: "order", label: text("common", "sort"), width: "80px", align: "right" },
+      { id: "status", label: text("common", "status"), width: "120px" },
+      { id: "order", label: text("common", "sort"), width: "100px", align: "right" },
     ];
   }, [fields, text]);
 
@@ -215,18 +219,16 @@ export default function ListDetailsPage() {
                     }
                     items={[
                       [
-                        {
+                        ...(canManage ? [{
                           label: text("lists", "configure_fields"),
                           icon: LayoutList,
                           onClick: () => router.push(`/admin/lists/${id}/fields`),
-                          hidden: !canManage,
-                        },
-                        {
+                        }] : []),
+                        ...(canManage ? [{
                           label: text("lists", "list_settings"),
                           icon: Gear,
                           onClick: () => router.push(`/admin/lists/${id}/settings`),
-                          hidden: !canManage,
-                        },
+                        }] : []),
                       ],
                     ]}
                   />
@@ -243,25 +245,23 @@ export default function ListDetailsPage() {
           )
         }
       >
-        <div className="flex-1 min-h-0 flex flex-col">
-          <RegistryTable
-            columns={listItemColumns}
-            rows={listItemRows}
-            className="h-full border-0 rounded-none sm:border sm:rounded-lg"
-            emptyState={
-              <EmptyState
-                title={text("lists", "no_items")}
-                description={text("lists", "no_items_desc")}
-                icon={LayoutList}
-                action={
-                  isSystemListReadOnly
-                    ? undefined
-                    : <Button onClick={() => router.push(`/admin/lists/${id}/create`)}>{text("lists", "create_item")}</Button>
-                }
-              />
-            }
-          />
-        </div>
+        <RegistryTable
+          columns={listItemColumns}
+          rows={listItemRows}
+          className="h-full border-0"
+          emptyState={
+            <EmptyState
+              title={text("lists", "no_items")}
+              description={text("lists", "no_items_desc")}
+              icon={LayoutList}
+              action={
+                isSystemListReadOnly
+                  ? undefined
+                  : <Button onClick={() => router.push(`/admin/lists/${id}/create`)}>{text("lists", "create_item")}</Button>
+              }
+            />
+          }
+        />
       </PageDetail>
     </AccessGate>
   );

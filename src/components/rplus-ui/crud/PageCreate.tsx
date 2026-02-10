@@ -15,9 +15,9 @@ export interface PageCreateTab {
 interface PageCreateProps {
     title: string;
     backUrl: string;
-    breadcrumbs: { text: string; action?: () => void; current?: boolean }[];
-    onSave: () => void;
-    isSaving: boolean;
+    breadcrumbs?: { text: string; action?: () => void; current?: boolean }[];
+    onSave?: () => void;
+    isSaving?: boolean;
     children: ReactNode;
     actions?: ReactNode; // Optional extra actions
     tabs?: PageCreateTab[];
@@ -50,12 +50,14 @@ export function PageCreate({
             variant="transparent"
             breadcrumbs={breadcrumbs}
             actions={
-                <div className="flex items-center gap-2">
-                    <Button size="l" view="action" onClick={onSave} disabled={isSaving}>
-                        {isSaving ? savingLabel : saveLabel}
-                    </Button>
-                    {actions}
-                </div>
+                onSave ? (
+                    <div className="flex items-center gap-2">
+                        <Button size="l" view="action" onClick={onSave} disabled={isSaving}>
+                            {isSaving ? savingLabel : saveLabel}
+                        </Button>
+                        {actions}
+                    </div>
+                ) : actions
             }
         >
             <div className="w-full flex flex-col min-h-full pb-12">

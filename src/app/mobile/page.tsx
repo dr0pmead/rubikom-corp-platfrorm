@@ -72,6 +72,10 @@ export default function MobileQrPage() {
         | { type?: string; payload?: any }
         | undefined;
       if (!detail?.type) return;
+      if (detail.type === "users.qr.updated") {
+        void issueToken();
+        return;
+      }
       if (!detail.type.startsWith("integration.scan.")) return;
 
       const rawPayload = detail.payload ?? {};
@@ -105,9 +109,18 @@ export default function MobileQrPage() {
       void issueToken();
     };
 
+    const handleInvalidate = (event: Event) => {
+      const detail = (event as CustomEvent).detail as { target?: string } | undefined;
+      if (detail?.target === "users.qr") {
+        void issueToken();
+      }
+    };
+
     window.addEventListener("rplus:event", handleRealtimeEvent);
+    window.addEventListener("rplus:invalidate", handleInvalidate);
     return () => {
       window.removeEventListener("rplus:event", handleRealtimeEvent);
+      window.removeEventListener("rplus:invalidate", handleInvalidate);
       realtime.disconnect();
     };
   }, [issueToken, userId]);

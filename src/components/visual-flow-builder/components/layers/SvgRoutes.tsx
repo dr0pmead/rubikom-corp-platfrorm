@@ -1,5 +1,5 @@
 import React from 'react';
-import { LayoutRoute } from '../engine/LayoutEngine.types';
+import { LayoutRoute } from '../../engine/LayoutEngine.types';
 
 export const SvgRoutes = ({ routes }: { routes: LayoutRoute[] }) => {
 

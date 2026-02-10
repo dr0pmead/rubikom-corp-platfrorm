@@ -59,7 +59,7 @@ export const FlowCanvas = ({ engine }: { engine: any }) => {
     // Keyboard Shortcuts
     useEffect(() => {
         const onKeyDown = (e: KeyboardEvent) => {
-            const activeEl = document.activeElement;
+            const activeEl = document.activeElement as HTMLElement | null;
             const isInput = activeEl?.tagName === 'INPUT' || activeEl?.tagName === 'TEXTAREA' || activeEl?.isContentEditable;
             if (isInput) return;
 
@@ -186,7 +186,7 @@ export const FlowCanvas = ({ engine }: { engine: any }) => {
             const nextPanX = pivotX - (worldX * nextZoom);
             const nextPanY = pivotY - (worldY * nextZoom);
 
-            const transition = { type: 'spring', stiffness: 200, damping: 25 };
+            const transition = { type: 'spring' as const, stiffness: 200, damping: 25 };
 
             animate(x, nextPanX, transition);
             animate(y, nextPanY, transition);

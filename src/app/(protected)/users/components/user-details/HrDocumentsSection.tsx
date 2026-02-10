@@ -113,21 +113,19 @@ export function HrDocumentsSection({
                                 />
                             </FormField>
                             <FormField label="Дата выдачи" className={labelClass}>
-                                <TextInput
+                                <input
                                     type="date"
+                                    className="w-full rounded-md border border-border bg-transparent px-3 py-2 text-sm"
                                     value={docForm.issueDate}
-                                    onUpdate={(v) => setDocForm({ ...docForm, issueDate: v })}
-                                    size="l"
-                                    view="normal"
+                                    onChange={(e) => setDocForm({ ...docForm, issueDate: e.target.value })}
                                 />
                             </FormField>
                             <FormField label="Срок действия" className={labelClass}>
-                                <TextInput
+                                <input
                                     type="date"
+                                    className="w-full rounded-md border border-border bg-transparent px-3 py-2 text-sm"
                                     value={docForm.expiryDate}
-                                    onUpdate={(v) => setDocForm({ ...docForm, expiryDate: v })}
-                                    size="l"
-                                    view="normal"
+                                    onChange={(e) => setDocForm({ ...docForm, expiryDate: e.target.value })}
                                 />
                             </FormField>
                             <FormField label="Кем выдан" className={labelClass}>
@@ -245,7 +243,7 @@ export function HrDocumentsSection({
                                             view="outlined"
                                             size="m"
                                             loading={downloadingId === doc.scanFileId}
-                                            onClick={() => handleDownload(doc.scanFileId, doc.number)}
+                                            onClick={() => handleDownload(doc.scanFileId!, doc.number)}
                                             className="flex-1 md:flex-none h-9 px-4 text-[12px] font-bold whitespace-nowrap"
                                         >
                                             Скачать скан
@@ -253,8 +251,8 @@ export function HrDocumentsSection({
                                     )}
                                     {canEditHr && !isLocked && (
                                         <Button
-                                            variant="ghost"
-                                            size="icon"
+                                            view="flat"
+                                            size="m"
                                             onClick={() => onDeleteDocument(doc.id)}
                                             className="h-9 w-9 rounded-md text-muted-foreground/60 hover:text-destructive hover:bg-destructive/10"
                                         >

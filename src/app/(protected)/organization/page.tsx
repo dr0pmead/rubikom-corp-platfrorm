@@ -93,7 +93,6 @@ function toTreeViewNodes(nodes: TreeNode[]): TreeViewNode[] {
     return {
       id: node.id,
       name: node.name,
-      icon: getNodeIcon(node.type),
       children: node.children.length > 0 ? toTreeViewNodes(node.children) : undefined,
       badge: missingHead ? (
         <span className="h-2.5 w-2.5 rounded-full bg-amber-500" title="Нет руководителя" />
@@ -256,7 +255,7 @@ export default function OrganizationPage() {
         name,
         type: type.toUpperCase(),
       };
-      const res = await createOrgNode(payload);
+      const res = await createOrgNode(payload) as any;
       const newId = res?.id ?? res?.Id;
       toast.success(`${NODE_LABELS[normalizeType(type)] ?? type} создан`);
       await loadNodes(newId ? String(newId) : undefined);
@@ -269,17 +268,13 @@ export default function OrganizationPage() {
     if (!selectedNode) return;
     // Local-only: store pending selection
     setPendingHeadUserId(user.userId);
-    // Get profile from users list
-    const profile = users.find((u) => u.userId === user.userId);
-    if (profile) {
-      setPendingHeadProfile({
-        userId: profile.userId,
-        firstName: profile.firstName ?? null,
-        lastName: profile.lastName ?? null,
-        middleName: profile.middleName ?? null,
-        avatarId: profile.avatarId ?? null,
-      });
-    }
+    setPendingHeadProfile({
+      userId: user.userId,
+      firstName: user.firstName ?? null,
+      lastName: user.lastName ?? null,
+      middleName: user.middleName ?? null,
+      avatarId: (user as any).avatarId ?? null,
+    });
     setAssigningHead(false);
   };
 
@@ -415,7 +410,7 @@ export default function OrganizationPage() {
       <div className="flex-1 flex min-h-0 rounded-2xl border border-border/40 bg-surface shadow-sm overflow-hidden">
         {isEmpty ? (
           <EmptyState onCreateRoot={async (type) => {
-            const res = await createOrgNode({ name: type === "GROUP" ? "Новая группа" : "Новая организация", type });
+            const res = await createOrgNode({ name: type === "GROUP" ? "Новая группа" : "Новая организация", type }) as any;
             const newId = res?.id ?? res?.Id;
             await loadNodes(newId ? String(newId) : undefined);
           }} />
@@ -576,10 +571,10 @@ function QuickActionsBar({
               firstName: profile.firstName || user.firstName,
               lastName: profile.lastName || user.lastName,
               middleName: profile.middleName || user.middleName,
-              avatarId: profile.avatarId,
+              avatarId: profile.avatarId ?? undefined,
             };
           });
-          setUsers(enriched);
+          setUsers(enriched as UserListItem[]);
         })
         .finally(() => setUsersLoading(false));
     }

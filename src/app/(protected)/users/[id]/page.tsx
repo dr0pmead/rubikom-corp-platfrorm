@@ -27,7 +27,7 @@ import { LoyaltyTab } from "../components/LoyaltyTab";
 import { parseHrFieldOptions } from "@/lib/hr/fieldOptions";
 import type { UpsertHrProfileRequest } from "@/lib/hr/api/types";
 import type { UpdateUserRequest } from "@/lib/users/api/types";
-import type { UserListItem } from "../components/UsersTable/types";
+import type { UserListItem } from "@/lib/users/api/types";
 import { useAuthStore } from "@/lib/auth/store";
 import { cn } from "@/lib/utils";
 import { PageTabs } from "@/components/rplus-ui/PageTabs";
@@ -101,7 +101,7 @@ export default function EditUserPage() {
 
       // 2. Fetch Contextual Data (using user's tenant if needed)
       // If we are a superadmin (no tenant), we use the user's tenant for org nodes
-      const targetTenantId = userData.tenantId;
+      const targetTenantId = (userData as any).tenantId;
 
       const [orgListRes, profileRes, fieldsRes, positionsRes] = await Promise.allSettled([
         listOrgNodes({ tenantId: targetTenantId }),
@@ -335,9 +335,9 @@ export default function EditUserPage() {
       if (formData.birthDate) profilePatch.birthDate = formData.birthDate;
       if (formData.hireDate) profilePatch.hireDate = formData.hireDate;
       const orgUnitId = formData.orgUnitNodeId || formData.organizationNodeId;
-      if (orgUnitId) profilePatch.organizationNodeId = orgUnitId;
-      if (formData.familyMembers) profilePatch.familyMembers = formData.familyMembers;
-      if (formData.documents) profilePatch.documents = formData.documents;
+      if (orgUnitId) (profilePatch as any).organizationNodeId = orgUnitId;
+      if (formData.familyMembers) (profilePatch as any).familyMembers = formData.familyMembers;
+      if (formData.documents) (profilePatch as any).documents = formData.documents;
 
 
       if (Object.keys(userPatch).length > 0) {
@@ -431,10 +431,10 @@ export default function EditUserPage() {
                 <Input value={formData.iin || ""} onUpdate={(v) => setFormData(p => ({ ...p, iin: v }))} />
               </FieldRow>
               <FieldRow label="Дата рождения">
-                <Input type="date" value={formData.birthDate?.split("T")[0]} onUpdate={(v) => setFormData(p => ({ ...p, birthDate: v }))} />
+                <input type="date" className="w-full rounded-md border border-border bg-transparent px-3 py-2 text-sm" value={formData.birthDate?.split("T")[0] || ""} onChange={(e) => setFormData(p => ({ ...p, birthDate: e.target.value }))} />
               </FieldRow>
               <FieldRow label="Дата приема">
-                <Input type="date" value={formData.hireDate?.split("T")[0]} onUpdate={(v) => setFormData(p => ({ ...p, hireDate: v }))} />
+                <input type="date" className="w-full rounded-md border border-border bg-transparent px-3 py-2 text-sm" value={formData.hireDate?.split("T")[0] || ""} onChange={(e) => setFormData(p => ({ ...p, hireDate: e.target.value }))} />
               </FieldRow>
             </div>
 

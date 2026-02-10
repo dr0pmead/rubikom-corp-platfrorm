@@ -344,10 +344,10 @@ const BranchSettingsForm = ({ branch, schema, onSubmit }: BranchSettingsFormProp
         return '';
     };
 
-    const toNumberValue = (value: unknown) => {
-        if (typeof value === 'number' && Number.isFinite(value)) return value;
+    const toNumberValue = (value: unknown): string => {
+        if (typeof value === 'number' && Number.isFinite(value)) return String(value);
         if (typeof value === 'string' && value.trim() !== '' && !Number.isNaN(Number(value))) {
-            return Number(value);
+            return value;
         }
         return '';
     };
@@ -394,7 +394,7 @@ const BranchSettingsForm = ({ branch, schema, onSubmit }: BranchSettingsFormProp
                                         ? field.options.map((opt) =>
                                             typeof opt === 'string'
                                                 ? { value: opt, content: opt }
-                                                : { value: opt.value, content: opt.label ?? String(opt.value) }
+                                                : { value: String(opt.value), content: opt.label ?? String(opt.value) }
                                         )
                                         : []
                                 }

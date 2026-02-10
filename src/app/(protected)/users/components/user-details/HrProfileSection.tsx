@@ -144,25 +144,21 @@ export function HrProfileSection({
                         <div className={sectionTitleClass}>Даты и сроки</div>
                         <div className="space-y-4">
                             <FormField label="Дата рождения" required className={labelClass}>
-                                <TextInput
+                                <input
                                     type="date"
+                                    className="w-full rounded-md border border-border bg-transparent px-3 py-2 text-sm"
                                     value={hrDraft.birthDate ?? ""}
-                                    onUpdate={(v) => updateHrDraft("birthDate", v)}
+                                    onChange={(e) => updateHrDraft("birthDate", e.target.value)}
                                     disabled={!canEditHrAdminFields}
-                                    size="l"
-                                    view="normal"
-                                    className="w-full"
                                 />
                             </FormField>
                             <FormField label="Дата приема" required className={labelClass}>
-                                <TextInput
+                                <input
                                     type="date"
+                                    className="w-full rounded-md border border-border bg-transparent px-3 py-2 text-sm"
                                     value={hrDraft.hireDate ?? ""}
-                                    onUpdate={(v) => updateHrDraft("hireDate", v)}
+                                    onChange={(e) => updateHrDraft("hireDate", e.target.value)}
                                     disabled={!canEditHrAdminFields}
-                                    size="l"
-                                    view="normal"
-                                    className="w-full"
                                 />
                             </FormField>
                         </div>

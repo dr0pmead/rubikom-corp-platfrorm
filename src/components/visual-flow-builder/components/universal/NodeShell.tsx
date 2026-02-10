@@ -26,7 +26,7 @@ interface NodeShellProps {
 // --- UNIVERSAL KINEMATICS (Rule NODE-ANIM-01) ---
 // Scale: 0 -> 1, Opacity: 0 -> 1
 const MATERIALIZE_TRANSITION = {
-    type: "spring",
+    type: "spring" as const,
     damping: 25,
     stiffness: 400,
     mass: 0.8,
@@ -34,7 +34,7 @@ const MATERIALIZE_TRANSITION = {
 };
 
 const MOVE_TRANSITION = {
-    type: "spring",
+    type: "spring" as const,
     damping: 30,
     stiffness: 350,
     mass: 1

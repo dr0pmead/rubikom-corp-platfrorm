@@ -84,7 +84,7 @@ export function EntityForm({ schema, value, onChange }: EntityFormProps) {
                 <div>
                   <div className="text-[13px] font-medium text-foreground">
                     {field.label}
-                    {field.required ? <span className="text-danger ml-1">*</span> : null}
+                    {"required" in field && field.required ? <span className="text-danger ml-1">*</span> : null}
                   </div>
                   {field.description ? <div className="text-[12px] text-muted-foreground">{field.description}</div> : null}
                 </div>
@@ -116,7 +116,7 @@ export function EntityForm({ schema, value, onChange }: EntityFormProps) {
                   value={selected}
                   onChange={(val) => update(field.id, val)}
                   options={field.options.map((option) => ({ value: option.value, label: option.label }))}
-                  width="full" // Ensure it takes full width of grid cell
+                  className="w-full"
                 />
               </div>
             );

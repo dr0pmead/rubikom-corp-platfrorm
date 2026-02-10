@@ -25,6 +25,14 @@ import {
     MetaListItem
 } from "@/lib/meta/api";
 import { useAuthStore } from "@/lib/auth/store";
+import {
+    MotionDialog,
+    MotionDialogContent,
+    MotionDialogDescription,
+    MotionDialogHeader,
+    MotionDialogTitle,
+} from "@/components/ui/motion-dialog";
+import { useTranslation } from "@/components/providers/i18n-provider";
 
 type SelectOption = { value: string; label: string };
 
@@ -74,6 +82,7 @@ function getUiOptions(field: MetaFieldDefinition) {
 export default function EditListItemPage() {
     const router = useRouter();
     const params = useParams();
+    const { text } = useTranslation();
     const listId = String(params?.id ?? "");
     const itemId = String(params?.itemId ?? "");
 
@@ -89,8 +98,16 @@ export default function EditListItemPage() {
     const [itemValues, setItemValues] = useState<Record<string, any>>({});
     const [isSaving, setIsSaving] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
+    const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
     const [selectOptionsByKey, setSelectOptionsByKey] = useState<Record<string, SelectOption[]>>({});
     const [selectLoadingByKey, setSelectLoadingByKey] = useState<Record<string, boolean>>({});
+
+    // Initial state for dirty tracking
+    const [initialState, setInitialState] = useState<{
+        order: number;
+        isActive: boolean;
+        values: Record<string, any>;
+    } | null>(null);
 
     const permissions = useAuthStore((s) => s.permissions);
     const isRoot = permissions.includes("*");
@@ -121,6 +138,13 @@ export default function EditListItemPage() {
             const values = parseValueJson(targetItem.valueJson);
             if (!values.name) values.name = targetItem.title;
             setItemValues(values);
+
+            // Save initial state for dirty tracking
+            setInitialState({
+                order: targetItem.order ?? 0,
+                isActive: targetItem.isActive,
+                values: { ...values },
+            });
         }
 
         setLoading(false);
@@ -166,6 +190,16 @@ export default function EditListItemPage() {
             .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
     }, [fields]);
 
+    // Check if any values changed
+    const isDirty = useMemo(() => {
+        if (!initialState) return false;
+        if (itemOrder !== initialState.order) return true;
+        if (itemActive !== initialState.isActive) return true;
+        const currentJson = JSON.stringify(itemValues);
+        const initialJson = JSON.stringify(initialState.values);
+        return currentJson !== initialJson;
+    }, [initialState, itemOrder, itemActive, itemValues]);
+
     const updateItemValue = (key: string, value: any) => {
         setItemValues((prev) => ({ ...prev, [key]: value }));
     };
@@ -207,7 +241,7 @@ export default function EditListItemPage() {
             valueJson: JSON.stringify({ ...itemValues, name, title: name }),
         };
 
-        const result = await updateMetaListItem(listId, itemId, payload);
+        const result = await updateMetaListItem(itemId, payload);
         setIsSaving(false);
 
         if (!result.ok) {
@@ -221,9 +255,8 @@ export default function EditListItemPage() {
 
     const handleDelete = async () => {
         if (!item) return;
-        if (!confirm("Delete this item?")) return;
         setIsDeleting(true);
-        const res = await deleteMetaListItem(listId, itemId);
+        const res = await deleteMetaListItem(itemId);
         if (res.ok) {
             toast.success("Item deleted.");
             router.push(`/admin/lists/${listId}`);
@@ -286,10 +319,11 @@ export default function EditListItemPage() {
         if (field.dataType === "date" || field.dataType === "datetime") {
             return (
                 <FormRow key={field.key} label={label} required={required}>
-                    <Input
+                    <input
                         type="date"
+                        className="w-full rounded-lg border border-border/60 bg-[var(--rplus-input-bg-base)] px-3 py-2 text-sm text-foreground outline-none focus:border-brand-500 transition-colors disabled:opacity-50"
                         value={value ?? ""}
-                        onUpdate={(v) => updateItemValue(field.key, v)}
+                        onChange={(e) => updateItemValue(field.key, e.target.value)}
                         disabled={isReadOnly}
                     />
                 </FormRow>
@@ -301,11 +335,10 @@ export default function EditListItemPage() {
                 return (
                     <FormRow key={field.key} label={label} required={required}>
                         <MultiValueInput
-                            value={Array.isArray(value) ? value : []}
-                            onUpdate={(v) => updateItemValue(field.key, v)}
+                            values={Array.isArray(value) ? value : []}
+                            onChange={(v) => updateItemValue(field.key, v)}
                             disabled={isReadOnly}
                             options={selectOptions}
-                            isLoading={isSelectLoading}
                             placeholder={options.placeholder}
                         />
                     </FormRow>
@@ -318,7 +351,7 @@ export default function EditListItemPage() {
                         value={value ?? ""}
                         onValueChange={(v) => updateItemValue(field.key, v)}
                         options={selectOptions}
-                        isLoading={isSelectLoading}
+                        loading={isSelectLoading}
                         disabled={isReadOnly}
                         placeholder={options.placeholder}
                     />
@@ -333,7 +366,7 @@ export default function EditListItemPage() {
                         label={label}
                         checked={Boolean(value)}
                         onUpdate={(v) => updateItemValue(field.key, v)}
-                        disabled={isReadOnly}
+
                     />
                 </FormRow>
             );
@@ -391,7 +424,8 @@ export default function EditListItemPage() {
                 ]}
                 onSave={handleSave}
                 isSaving={isSaving}
-                onDelete={handleDelete}
+                isSaveDisabled={!isDirty}
+                onDelete={() => setConfirmDeleteOpen(true)}
                 isDeleting={isDeleting}
                 isLoading={loading}
             >
@@ -420,7 +454,7 @@ export default function EditListItemPage() {
                         </h3>
 
                         <FormRow label="Порядок сортировки">
-                            <Input type="number" value={itemOrder} onUpdate={(v) => setItemOrder(Number(v) || 0)} />
+                            <Input type="number" value={String(itemOrder)} onUpdate={(v) => setItemOrder(Number(v) || 0)} />
                         </FormRow>
 
                         <FormRow label="Активен">
@@ -429,6 +463,32 @@ export default function EditListItemPage() {
                     </section>
                 </div>
             </PageEdit>
+
+            <MotionDialog open={confirmDeleteOpen} onOpenChange={setConfirmDeleteOpen}>
+                <MotionDialogContent className="max-w-[480px]">
+                    <MotionDialogHeader>
+                        <MotionDialogTitle>{text("lists", "delete_item_title") || "Delete item"}</MotionDialogTitle>
+                        <MotionDialogDescription>
+                            {text("lists", "delete_item_desc") || "Are you sure you want to delete this item? This action cannot be undone."}
+                        </MotionDialogDescription>
+                    </MotionDialogHeader>
+                    <div className="flex justify-end gap-2">
+                        <Button view="flat" onClick={() => setConfirmDeleteOpen(false)}>
+                            {text("common", "cancel")}
+                        </Button>
+                        <Button
+                            className="bg-red-500 hover:bg-red-600 text-white"
+                            onClick={() => {
+                                setConfirmDeleteOpen(false);
+                                handleDelete();
+                            }}
+                            disabled={isDeleting}
+                        >
+                            {isDeleting ? text("common", "deleting") : text("common", "delete")}
+                        </Button>
+                    </div>
+                </MotionDialogContent>
+            </MotionDialog>
         </AccessGate>
     );
 }

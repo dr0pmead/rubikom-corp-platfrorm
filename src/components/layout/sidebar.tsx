@@ -1,7 +1,8 @@
 ﻿"use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Briefcase, ChevronRight, Persons, FolderOpen, Shield, ListUl, Link, Gift } from "@gravity-ui/icons";
+import { usePathname } from "next/navigation";
+import { Briefcase, ChevronRight, Persons, FolderOpen, Shield, ListUl, Link, Gift, ChartBar } from "@gravity-ui/icons";
 import { Icon } from "@gravity-ui/uikit";
 import Image from "next/image";
 import gsap from "gsap";
@@ -22,6 +23,7 @@ export function Sidebar({ defaultCollapsed = false, defaultExpandedGroups = ["hr
   const permissions = useAuthStore((s) => s.permissions);
   const isRoot = permissions.includes("*");
   const { text } = useTranslation();
+  const pathname = usePathname();
 
   const sidebarRef = useRef<HTMLElement>(null);
   const hoverIndicatorRef = useRef<HTMLDivElement>(null);
@@ -51,6 +53,17 @@ export function Sidebar({ defaultCollapsed = false, defaultExpandedGroups = ["hr
         { icon: Link, label: text("sidebar", "admin_integrations"), href: "/admin/integrations", permission: "integration.admin.read" },
         { icon: Gift, label: text("sidebar", "admin_loyalty"), href: "/admin/loyalty", permission: "loyalty.graph_rules.read" },
       ],
+    }),
+    [text]
+  );
+
+  // Standalone leaderboard item
+  const leaderboardItem = useMemo(
+    () => ({
+      icon: ChartBar,
+      label: text("sidebar", "admin_leaderboard"),
+      href: "/leaderboard",
+      permission: "loyalty.graph_rules.read",
     }),
     [text]
   );
@@ -118,7 +131,7 @@ export function Sidebar({ defaultCollapsed = false, defaultExpandedGroups = ["hr
     document.cookie = `sidebar-expanded-groups=${JSON.stringify(newExpandedGroups)}; path=/; max-age=31536000`;
   };
 
-  const resolveItems = (items: { permission?: string }[]) =>
+  const resolveItems = <T extends { permission?: string }>(items: T[]): T[] =>
     items.filter((item) => {
       const required = item.permission;
       if (!required) return true;
@@ -200,6 +213,37 @@ export function Sidebar({ defaultCollapsed = false, defaultExpandedGroups = ["hr
                 isCollapsed={isCollapsed}
                 onToggle={() => toggleGroup(adminGroup.id)}
               />
+            );
+          })()}
+
+          {/* Standalone Leaderboard Item */}
+          {(() => {
+            const hasPermission = !leaderboardItem.permission || !loaded || isRoot || permissions.includes(leaderboardItem.permission);
+            if (!hasPermission) return null;
+            const isActive = pathname === leaderboardItem.href || pathname.startsWith(leaderboardItem.href + "/");
+            return (
+              <a
+                href={leaderboardItem.href}
+                className={`
+                  menu-item-hover relative
+                  flex items-center gap-3 px-3 py-3 rounded-[12px]
+                  transition-all duration-200 cursor-pointer
+                  ${isActive
+                    ? 'text-foreground bg-[var(--g-color-base-selection)] active-item'
+                    : 'text-foreground/70 hover:text-foreground'
+                  }
+                `}
+                style={{ zIndex: isActive ? 10 : 2 }}
+              >
+                <div className="flex-shrink-0 w-5 h-5 flex items-center justify-center ml-0.5">
+                  <Icon data={leaderboardItem.icon} size={20} />
+                </div>
+                {!isCollapsed && (
+                  <span className="text-[14px] font-medium whitespace-nowrap flex-1 sidebar-label">
+                    {leaderboardItem.label}
+                  </span>
+                )}
+              </a>
             );
           })()}
         </nav>

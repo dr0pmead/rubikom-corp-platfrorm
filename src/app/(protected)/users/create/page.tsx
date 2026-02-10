@@ -189,9 +189,11 @@ export default function UserCreatePage() {
         iin,
         birthDate: birthDate || undefined,
         hireDate: hireDate || undefined,
-        organizationNodeId: targetNodeId || undefined,
+        organizationNodeId: organizationId || undefined,
+        divisionNodeId: divisionId || undefined,
+        departmentNodeId: departmentId || undefined,
+        positionNodeId: positionId || undefined,
         organizationRole: targetNodeId ? "EMPLOYEE" : undefined,
-        position: selectedPosition?.title || undefined,
       };
 
       await createUser(payload);
@@ -241,11 +243,11 @@ export default function UserCreatePage() {
           </FieldRow>
 
           <FieldRow label="Дата рождения" required>
-            <Input type="date" value={birthDate} onUpdate={setBirthDate} />
+            <input type="date" className="w-full rounded-md border border-border bg-transparent px-3 py-2 text-sm" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} />
           </FieldRow>
 
           <FieldRow label="Дата приема" required>
-            <Input type="date" value={hireDate} onUpdate={setHireDate} />
+            <input type="date" className="w-full rounded-md border border-border bg-transparent px-3 py-2 text-sm" value={hireDate} onChange={(e) => setHireDate(e.target.value)} />
           </FieldRow>
         </div>
 

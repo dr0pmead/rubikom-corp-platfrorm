@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Button, Icon } from "@gravity-ui/uikit";
+import { Button, Icon, TextInput } from "@gravity-ui/uikit";
 import { ArrowRotateRight } from "@gravity-ui/icons";
 import type { UserListItem } from "../UsersTable/types";
 import { useAuthStore } from "@/lib/auth/store";

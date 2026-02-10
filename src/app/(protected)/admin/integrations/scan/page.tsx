@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useCallback } from "react";
+import { QRCodeSVG } from "qrcode.react";
 import { toast } from "@/lib/toast";
 import { AccessGate } from "@/components/auth/AccessGate";
 import { Permissions } from "@/lib/access/permissions";
@@ -42,6 +43,34 @@ export default function IntegrationScanTestPage() {
   const [traceId, setTraceId] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [response, setResponse] = useState<any>(null);
+
+  // OTP State
+  const [otpCode, setOtpCode] = useState<string>("");
+  const [otpExpiry, setOtpExpiry] = useState<number>(0);
+  const [otpLoading, setOtpLoading] = useState(false);
+
+  // Cross-tab sync via BroadcastChannel
+  useEffect(() => {
+    if (typeof BroadcastChannel === "undefined") return;
+    const channel = new BroadcastChannel("rplus:scan-test");
+
+    const handleMessage = (e: MessageEvent) => {
+      const { type, payload } = e.data ?? {};
+      if (type === "otp:generated" && payload?.userId === userId) {
+        setOtpCode(payload.code);
+        setOtpExpiry(payload.expiresIn || 60);
+      }
+      if (type === "qr:generated" && payload?.userId === userId) {
+        setQrToken(payload.token);
+      }
+    };
+
+    channel.addEventListener("message", handleMessage);
+    return () => {
+      channel.removeEventListener("message", handleMessage);
+      channel.close();
+    };
+  }, [userId]);
 
   const integrationOptions = useMemo(
     () =>
@@ -141,7 +170,7 @@ export default function IntegrationScanTestPage() {
     getIntegrationKeys(integrationId)
       .then((res) => {
         if (!active) return;
-        const items = res.items ?? [];
+        const items = (res.items ?? []) as any[];
         setIntegrationKeys(items);
         if (items.length === 1) {
           const first = items[0];
@@ -170,7 +199,7 @@ export default function IntegrationScanTestPage() {
     if (!integrationId) return;
     if (!apiKey) return;
     try {
-      localStorage.setItem(`rplus.integrationKey.${integrationId} `, apiKey);
+      localStorage.setItem(`rplus.integrationKey.${integrationId}`, apiKey);
     } catch {
       // ignore storage errors
     }
@@ -180,7 +209,7 @@ export default function IntegrationScanTestPage() {
     if (!integrationId) return;
     if (apiKey) return;
     try {
-      const cached = localStorage.getItem(`rplus.integrationKey.${integrationId} `);
+      const cached = localStorage.getItem(`rplus.integrationKey.${integrationId}`);
       if (cached) setApiKey(cached);
     } catch {
       // ignore storage errors
@@ -203,10 +232,10 @@ export default function IntegrationScanTestPage() {
   useEffect(() => {
     if (!integrationId) return;
     if (!contextId) {
-      setContextId(`ctx - ${integrationId.slice(0, 8)} `);
+      setContextId(`ctx-${integrationId.slice(0, 8)}`);
     }
     if (!deviceId) {
-      setDeviceId(`dev - ${integrationId.slice(0, 8)} `);
+      setDeviceId(`dev-${integrationId.slice(0, 8)}`);
     }
   }, [integrationId, contextId, deviceId]);
 
@@ -220,9 +249,87 @@ export default function IntegrationScanTestPage() {
     const next =
       typeof crypto !== "undefined" && "randomUUID" in crypto
         ? crypto.randomUUID()
-        : `trace - ${Date.now()} -${Math.random().toString(16).slice(2, 10)} `;
+        : `trace-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`;
     setTraceId(next);
   }, [traceId]);
+
+  // OTP Countdown Timer
+  useEffect(() => {
+    if (otpExpiry <= 0) return;
+    const timer = setInterval(() => {
+      setOtpExpiry((prev) => {
+        if (prev <= 1) {
+          setOtpCode("");
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [otpExpiry]);
+
+  // Load existing OTP when user is selected
+  useEffect(() => {
+    if (!userId) {
+      setOtpCode("");
+      setOtpExpiry(0);
+      return;
+    }
+
+    const loadExistingOtp = async () => {
+      try {
+        const res = await fetch(`/api/partners/otp/${userId}`, {
+          credentials: "include",
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.code && data.expiresInSeconds > 0) {
+            setOtpCode(data.code);
+            setOtpExpiry(data.expiresInSeconds);
+          }
+        }
+      } catch {
+        // No existing OTP, that's fine
+      }
+    };
+
+    void loadExistingOtp();
+  }, [userId]);
+
+  // Generate OTP when user is selected
+  const handleGenerateOtp = useCallback(async () => {
+    if (!userId) return;
+    setOtpLoading(true);
+    try {
+      const res = await apiJson<{ code: string; expiresInSeconds: number }>(
+        "/api/partners/otp/generate",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ userId }),
+        }
+      );
+      setOtpCode(res.code);
+      setOtpExpiry(res.expiresInSeconds || 60);
+      toast.success("OTP сгенерирован");
+      // Dispatch event for cross-tab sync
+      window.dispatchEvent(new CustomEvent("rplus:otp:generated", {
+        detail: { userId, code: res.code, expiresIn: res.expiresInSeconds }
+      }));
+      // Broadcast to other tabs
+      if (typeof BroadcastChannel !== "undefined") {
+        const bc = new BroadcastChannel("rplus:scan-test");
+        bc.postMessage({ type: "otp:generated", payload: { userId, code: res.code, expiresIn: res.expiresInSeconds } });
+        bc.close();
+      }
+    } catch (e: any) {
+      toast.error(e?.message ?? "Не удалось сгенерировать OTP");
+      setOtpCode("");
+      setOtpExpiry(0);
+    } finally {
+      setOtpLoading(false);
+    }
+  }, [userId]);
 
   useEffect(() => {
     if (!integrationId) return;
@@ -240,6 +347,16 @@ export default function IntegrationScanTestPage() {
       const res = await issueQrToken(userId);
       setQrToken(res.token ?? "");
       toast.success(text("integrations", "qr_token_created"));
+      // Dispatch event for cross-tab sync
+      window.dispatchEvent(new CustomEvent("rplus:qr:generated", {
+        detail: { userId, token: res.token }
+      }));
+      // Broadcast to other tabs
+      if (typeof BroadcastChannel !== "undefined") {
+        const bc = new BroadcastChannel("rplus:scan-test");
+        bc.postMessage({ type: "qr:generated", payload: { userId, token: res.token } });
+        bc.close();
+      }
     } catch (e: any) {
       toast.error(e?.message ?? text("integrations", "error_qr"));
     }
@@ -313,6 +430,91 @@ export default function IntegrationScanTestPage() {
               {scanReadiness.reason}
             </div>
           )}
+
+          {/* QR Code & OTP Display Block */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {/* QR Code */}
+            {qrToken && (
+              <div className="flex flex-col items-center gap-4 rounded-2xl border border-border/40 bg-surface p-6">
+                <div className="text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+                  {text("integrations", "qr_code_label") || "QR-код для сканирования"}
+                </div>
+                <div className="rounded-xl bg-white p-4">
+                  <QRCodeSVG
+                    value={qrToken}
+                    size={200}
+                    level="H"
+                    includeMargin={false}
+                  />
+                </div>
+                <div className="text-center text-[10px] text-muted-foreground max-w-[200px] break-all">
+                  {qrToken.slice(0, 40)}...
+                </div>
+              </div>
+            )}
+
+            {/* OTP Code Display */}
+            <div className="flex flex-col items-center gap-4 rounded-2xl border border-border/40 bg-surface p-6">
+              <div className="text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+                OTP-код (6 цифр)
+              </div>
+              {otpCode ? (
+                <>
+                  <div className="flex items-center gap-1">
+                    {otpCode.split("").map((digit, idx) => (
+                      <div
+                        key={idx}
+                        className="w-12 h-14 flex items-center justify-center rounded-lg bg-zinc-800 border border-zinc-700 text-2xl font-mono font-bold text-white"
+                      >
+                        {digit}
+                      </div>
+                    ))}
+                  </div>
+                  <div className="flex items-center gap-2 text-sm">
+                    <div className={`w-2 h-2 rounded-full ${otpExpiry > 10 ? "bg-green-500" : "bg-amber-500"} animate-pulse`} />
+                    <span className="text-muted-foreground">
+                      Истекает через <span className="font-mono font-bold text-foreground">{otpExpiry}с</span>
+                    </span>
+                  </div>
+                  <Button
+                    view="flat"
+                    onClick={() => {
+                      navigator.clipboard.writeText(otpCode);
+                      toast.success("OTP скопирован");
+                    }}
+                    size="s"
+                  >
+                    Копировать
+                  </Button>
+                </>
+              ) : (
+                <div className="flex flex-col items-center gap-4 py-4">
+                  <div className="text-muted-foreground text-sm">
+                    Нет активного OTP
+                  </div>
+                  <Button
+                    onClick={handleGenerateOtp}
+                    disabled={otpLoading || !userId}
+                    loading={otpLoading}
+                  >
+                    Сгенерировать OTP
+                  </Button>
+                </div>
+              )}
+              {otpCode && (
+                <Button
+                  view="outlined"
+                  onClick={handleGenerateOtp}
+                  disabled={otpLoading}
+                  loading={otpLoading}
+                  size="s"
+                >
+                  Обновить
+                </Button>
+              )}
+            </div>
+          </div>
+
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <Select
               value={userId}

@@ -74,7 +74,7 @@ export function EntityCreateDialog({
         </div>
 
         <div className="flex justify-end gap-2 border-t border-border/60 px-6 py-4">
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button view="outlined" onClick={() => onOpenChange(false)}>
             Отмена
           </Button>
           <Button onClick={handleSubmit} disabled={isSubmitting}>

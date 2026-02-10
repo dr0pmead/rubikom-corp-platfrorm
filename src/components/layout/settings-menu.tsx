@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { useRouter } from "next/navigation";
 import { Icon } from '@gravity-ui/uikit';
 import { CustomTooltip } from '@/components/ui/custom-tooltip';
@@ -27,36 +28,36 @@ const MENU_ITEMS: SettingsMenuItem[][] = [
         {
             icon: Gear,
             label: 'Настройки профиля',
-            onClick: () => console.log('Profile settings')
+            onClick: () => { /* routed in component */ }
         },
         {
             icon: Gear,
             label: 'Настройки системы',
-            onClick: () => console.log('System settings')
+            onClick: () => { /* routed in component */ }
         }
     ],
     [
         {
             icon: Persons,
             label: 'Управление пользователями',
-            onClick: () => console.log('User management')
+            onClick: () => { /* routed in component */ }
         },
         {
             icon: Briefcase,
             label: 'Настройка интеграций',
-            onClick: () => console.log('Integrations')
+            onClick: () => { /* routed in component */ }
         }
     ],
     [
         {
             icon: ShieldCheck,
             label: 'Безопасность',
-            onClick: () => console.log('Security')
+            onClick: () => { /* routed in component */ }
         },
         {
             icon: CircleQuestion,
             label: 'Помощь',
-            onClick: () => console.log('Help')
+            onClick: () => { /* routed in component */ }
         }
     ]
 ];
@@ -115,43 +116,43 @@ export function SettingsMenu({ isCollapsed }: SettingsMenuProps) {
             </button>
 
             {/* Dropdown Menu */}
-            
-                {isOpen && (
-                    <div
-                        initial={{ opacity: 0, y: 10, scale: 0.95 }}
-                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                        transition={{ duration: 0.15, ease: 'easeOut' }}
-                        className="absolute bottom-full left-6 mb-2 min-w-[260px] bg-surface rounded-[16px] overflow-hidden border border-border/20"
-                        style={{
-                            boxShadow: '0 8px 24px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.08)',
-                            zIndex: 1000
-                        }}
-                    >
-                        <div className="py-1.5">
-                            {menuItems.map((group, groupIndex) => (
-                                <div key={groupIndex}>
-                                    {group.map((item, itemIndex) => (
-                                        <button
-                                            key={itemIndex}
-                                            onClick={() => handleItemClick(item.onClick)}
-                                            className="w-full flex items-center gap-3 px-4 py-2.5 text-left text-foreground/80 hover:bg-[rgba(0,0,0,0.05)] dark:hover:bg-[rgba(255,255,255,0.05)] hover:text-foreground transition-all duration-150"
-                                        >
-                                            <div className="flex-shrink-0 w-4 h-4 flex items-center justify-center">
-                                                <Icon data={item.icon} size={16} />
-                                            </div>
-                                            <span className="text-[13px] font-medium whitespace-nowrap">{item.label}</span>
-                                        </button>
-                                    ))}
-                                    {groupIndex < MENU_ITEMS.length - 1 && (
-                                        <div className="my-1.5 mx-3 border-t border-border/20" />
-                                    )}
-                                </div>
-                            ))}
-                        </div>
+
+            {isOpen && (
+                <motion.div
+                    initial={{ opacity: 0, y: 10, scale: 0.95 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 10, scale: 0.95 }}
+                    transition={{ duration: 0.15, ease: 'easeOut' }}
+                    className="absolute bottom-full left-6 mb-2 min-w-[260px] bg-surface rounded-[16px] overflow-hidden border border-border/20"
+                    style={{
+                        boxShadow: '0 8px 24px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.08)',
+                        zIndex: 1000
+                    }}
+                >
+                    <div className="py-1.5">
+                        {menuItems.map((group, groupIndex) => (
+                            <div key={groupIndex}>
+                                {group.map((item, itemIndex) => (
+                                    <button
+                                        key={itemIndex}
+                                        onClick={() => handleItemClick(item.onClick)}
+                                        className="w-full flex items-center gap-3 px-4 py-2.5 text-left text-foreground/80 hover:bg-[rgba(0,0,0,0.05)] dark:hover:bg-[rgba(255,255,255,0.05)] hover:text-foreground transition-all duration-150"
+                                    >
+                                        <div className="flex-shrink-0 w-4 h-4 flex items-center justify-center">
+                                            <Icon data={item.icon} size={16} />
+                                        </div>
+                                        <span className="text-[13px] font-medium whitespace-nowrap">{item.label}</span>
+                                    </button>
+                                ))}
+                                {groupIndex < MENU_ITEMS.length - 1 && (
+                                    <div className="my-1.5 mx-3 border-t border-border/20" />
+                                )}
+                            </div>
+                        ))}
                     </div>
-                )}
-            
+                </motion.div>
+            )}
+
         </div>
     );
 }

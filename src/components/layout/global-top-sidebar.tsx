@@ -40,7 +40,7 @@ export function GlobalTopSidebar() {
           <Input
             size="l"
             placeholder="Поиск по системе"
-            leftContent={<Icon data={Magnifier} size={16} className="text-foreground/45" />}
+            leadingIcon={Magnifier}
             className="[--rplus-input-bg-base:#F4F4F5] [--rplus-input-bg-hover:#E4E4E7] dark:[--rplus-input-bg-base:#3f3f46] dark:[--rplus-input-bg-hover:#52525b]"
           />
         </div>

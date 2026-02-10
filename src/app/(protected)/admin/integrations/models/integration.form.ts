@@ -4,6 +4,7 @@ export const CREATE_INTEGRATION_FORM_SCHEMA: EntityFormSchema = {
   fields: [
     {
       id: "name",
+      type: "text",
       label: "Название интеграции",
       placeholder: "Например, 1С: Контрагенты",
       required: true,

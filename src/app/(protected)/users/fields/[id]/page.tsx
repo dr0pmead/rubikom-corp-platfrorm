@@ -247,7 +247,7 @@ export default function EditUserFieldPage() {
 
             setIsManualMode(true);
 
-            setManualValues(opts.options);
+            setManualValues(opts.options.map((o: any) => typeof o === "string" ? o : String(o.value ?? o.label ?? "")));
 
           } else if (opts.dataSource?.type === "meta.list" && opts.dataSource.listKey) {
 
@@ -551,7 +551,6 @@ export default function EditUserFieldPage() {
 
         onDelete={handleDelete}
 
-        deleteLabel={isDeleting ? "Deleting..." : "Delete"}
 
       >
 

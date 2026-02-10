@@ -68,7 +68,7 @@ export const buildGraph = (
             if (visited.has(currId)) break; // Cycle protection
             visited.add(currId);
 
-            const node = graphNodes[currId];
+            const node: FlowNode = graphNodes[currId];
 
             // If we are at the end of the chain...
             if (!node.next) {

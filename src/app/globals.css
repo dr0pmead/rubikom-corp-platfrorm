@@ -211,21 +211,6 @@
     --destructive: #E6555A;
     --info: #60A5FA;
 
-    /* Gravity UI Dark Overrides (Duplicated for .dark) */
-    --g-color-primary: #E6555A !important;
-    --g-color-primary-hover: #D14247 !important;
-    --g-color-base-brand: #E6555A !important;
-    --g-color-base-brand-hover: #D14247 !important;
-    --g-color-text-brand: #E6555A !important;
-    --g-color-line-brand: #E6555A !important;
-    --g-color-base-action: #E6555A !important;
-    --g-color-base-action-hover: #D14247 !important;
-    --g-color-private-brand-500: #E6555A !important;
-    --g-color-base-selection: rgba(230, 85, 90, 0.08) !important;
-    --g-color-base-selection-hover: rgba(230, 85, 90, 0.12) !important;
-    --g-color-text-contrast: #FFFFFF !important;
-    --g-color-text-light-primary: #FFFFFF !important;
-    --g-color-text-inverted-primary: #FFFFFF !important;
 
     /* --- RPlus UI Input Tokens (Globalized) --- */
     --rplus-input-bg-base: #27272a;
@@ -237,28 +222,20 @@
     --rplus-input-text: #fafafa;
   }
 
-  /* Gravity UI Internal Dark Mode (System Preference Fallback) */
-  /* ONLY sets Gravity variables, never pollutes App variables */
+  /* Gravity UI Dark Overrides (Unified) */
+  .dark,
   .g-root_theme_dark {
     --g-color-primary: #E6555A !important;
     --g-color-primary-hover: #D14247 !important;
-
-    /* 2. Brand Specifics */
     --g-color-base-brand: #E6555A !important;
     --g-color-base-brand-hover: #D14247 !important;
     --g-color-text-brand: #E6555A !important;
     --g-color-line-brand: #E6555A !important;
-
-    /* 3. ACTION SPECIFICS (Crucial for Action Buttons) */
     --g-color-base-action: #E6555A !important;
     --g-color-base-action-hover: #D14247 !important;
-
-    /* 4. Selection & Internal */
     --g-color-private-brand-500: #E6555A !important;
     --g-color-base-selection: rgba(230, 85, 90, 0.08) !important;
     --g-color-base-selection-hover: rgba(230, 85, 90, 0.12) !important;
-
-    /* 5. Text Contrast (Force White) */
     --g-color-text-contrast: #FFFFFF !important;
     --g-color-text-light-primary: #FFFFFF !important;
     --g-color-text-inverted-primary: #FFFFFF !important;
@@ -366,6 +343,79 @@
   .scrollbar-hide::-webkit-scrollbar {
     display: none;
     /* Chrome, Safari and Opera */
+  }
+
+  /* Custom Scrollbar - Thin, Minimal, Commercial Grade */
+  .custom-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(161, 161, 170, 0.4) transparent;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+    border-radius: 999px;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    background: rgba(161, 161, 170, 0.4);
+    border-radius: 999px;
+    transition: background 0.2s;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: rgba(161, 161, 170, 0.6);
+  }
+
+  /* Dark mode scrollbar */
+  .dark .custom-scrollbar {
+    scrollbar-color: rgba(113, 113, 122, 0.5) transparent;
+  }
+
+  .dark .custom-scrollbar::-webkit-scrollbar-thumb {
+    background: rgba(113, 113, 122, 0.5);
+  }
+
+  .dark .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: rgba(113, 113, 122, 0.7);
+  }
+
+  /* Apply custom scrollbar globally to html and body */
+  html,
+  body,
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(161, 161, 170, 0.4) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background: rgba(161, 161, 170, 0.4);
+    border-radius: 999px;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background: rgba(161, 161, 170, 0.6);
+  }
+
+  .dark *::-webkit-scrollbar-thumb {
+    background: rgba(113, 113, 122, 0.5);
+  }
+
+  .dark *::-webkit-scrollbar-thumb:hover {
+    background: rgba(113, 113, 122, 0.7);
   }
 
   html {

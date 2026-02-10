@@ -9,6 +9,8 @@ type CustomTextAreaProps = TextAreaProps & {
     className?: string;
     label?: string;
     description?: string;
+    onMouseEnter?: React.MouseEventHandler<HTMLElement>;
+    onMouseLeave?: React.MouseEventHandler<HTMLElement>;
 };
 
 const BASE_BG = "var(--rplus-input-bg-base)";
@@ -29,6 +31,7 @@ export const TextArea = forwardRef<HTMLTextAreaElement, CustomTextAreaProps>(fun
         description,
         minRows,
         maxRows,
+        autoComplete,
         ...props
     },
     ref,
@@ -52,7 +55,8 @@ export const TextArea = forwardRef<HTMLTextAreaElement, CustomTextAreaProps>(fun
         >
             <textarea
                 ref={ref}
-                {...props}
+                {...(props as React.TextareaHTMLAttributes<HTMLTextAreaElement>)}
+                autoComplete={typeof autoComplete === 'boolean' ? (autoComplete ? 'on' : 'off') : autoComplete}
                 value={value}
                 onChange={(e) => onUpdate?.(e.target.value)}
                 disabled={disabled}

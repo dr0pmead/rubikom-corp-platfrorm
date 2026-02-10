@@ -277,10 +277,8 @@ export const useInteractionEngine = (
 
         // COMMIT SELECTION DRAG (Multi-Node Move)
         if (interactionRef.current.mode === 'DRAGGING_SELECTION') {
-            console.log('📦 COMMIT SELECTION: Checking...', { activeSlot: previewState.activeSlotId, selected: interactionRef.current.selectedNodeIds, intentTarget: currentIntent?.target });
 
             if (previewState.activeSlotId && currentIntent?.target) {
-                console.log('🚀 MOVING SELECTION TO:', currentIntent.target);
                 useFlowStore.getState().moveNodes(interactionRef.current.selectedNodeIds || [], currentIntent.target);
                 useFlowStore.getState().clearSelection();
             } else {
@@ -291,7 +289,6 @@ export const useInteractionEngine = (
         }
 
         if (currentIntent) {
-            console.log('✅ COMMIT DISPATCHED:', currentIntent);
 
             // CRITICAL FIX: ID Collision Prevention
             const finalIntent = { ...currentIntent };

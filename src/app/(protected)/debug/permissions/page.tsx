@@ -7,6 +7,7 @@ import { AccessGate } from "@/components/auth/AccessGate";
 import { clearAuth, setMe, useAuthStore } from "@/lib/auth/store";
 import { fetchMe } from "@/lib/auth/me";
 import { apiJson } from "@/lib/api/http";
+import { Permissions, type Permission } from "@/lib/access/permissions";
 
 type PermissionCatalogItem = {
   id: string;
@@ -168,11 +169,11 @@ export default function DebugPermissionsPage() {
           {JSON.stringify(
             showCatalogDetails
               ? filteredCatalog.map((p) => ({
-                  id: p.id,
-                  title: p.title,
-                  status: p.status,
-                  sourceService: p.sourceService ?? null,
-                }))
+                id: p.id,
+                title: p.title,
+                status: p.status,
+                sourceService: p.sourceService ?? null,
+              }))
               : filteredCatalog.map((p) => p.id),
             null,
             2,
@@ -184,7 +185,7 @@ export default function DebugPermissionsPage() {
         <Text variant="subheader-3">AccessGate tests</Text>
         <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 12 }}>
           <AccessGate
-            p="hr.view"
+            capability={[Permissions.HR_PROFILE_VIEW]}
             fallback={
               <Button view="flat-danger" disabled>
                 No Access (fallback)
@@ -194,7 +195,7 @@ export default function DebugPermissionsPage() {
             <Button view="action">Has 'hr.view'</Button>
           </AccessGate>
 
-          <AccessGate p="super.mega.admin.delete_internet">
+          <AccessGate capability={["super.mega.admin.delete_internet" as Permission]}>
             <Button view="outlined-danger">YOU SHOULD NOT SEE THIS</Button>
           </AccessGate>
         </div>

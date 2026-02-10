@@ -98,6 +98,8 @@ interface VisualFlowStore extends FlowState {
 
     // Semantic Action
     insertNode: (anchor: any, type: NodeType) => void;
+    deleteNode: (id: string) => void;
+    updateNode: (id: string, patch: Partial<any>) => void;
     applyIntent: (intent: InteractionIntent) => void;
     moveNodes: (ids: string[], target: any) => void;
     setGraph: (graph: FlowState) => void;
@@ -107,8 +109,6 @@ interface VisualFlowStore extends FlowState {
 export const useFlowStore = create<VisualFlowStore>((set, get) => ({
     nodes: initialNodes,
     rootId: 'root',
-    isDragging: false,
-
     isDragging: false,
     selectedNodeIds: [],
 
@@ -134,7 +134,6 @@ export const useFlowStore = create<VisualFlowStore>((set, get) => ({
     getNode: (id) => get().nodes[id],
 
     insertNodeAfter: (afterNodeId, newNode) => {
-        console.log('STORE: insertNodeAfter called', afterNodeId, newNode);
         set((state) => {
             const nodes = { ...state.nodes };
             const prevNode = nodes[afterNodeId];
@@ -161,7 +160,6 @@ export const useFlowStore = create<VisualFlowStore>((set, get) => ({
                 next: oldNextId
             };
 
-            console.log('STORE: State updated', nodes);
             return { nodes };
         });
     },
@@ -205,7 +203,6 @@ export const useFlowStore = create<VisualFlowStore>((set, get) => ({
 
     addNode: (parentId, type, position, branchId) => {
         // Basic impl for now
-        console.log('Add node', parentId, type);
     },
 
     clearIsNew: (nodeId) => {
@@ -255,7 +252,6 @@ export const useFlowStore = create<VisualFlowStore>((set, get) => ({
                 newNodes[id] = { ...newNodes[id], next: nextId };
             }
 
-            console.log('STORE: reorderNode', nodeId, 'from', sourceIndex, 'to', targetIndex);
             return { nodes: newNodes };
         });
     },
@@ -307,7 +303,6 @@ export const useFlowStore = create<VisualFlowStore>((set, get) => ({
                 children: [...currentChildren, nodeId]
             };
 
-            console.log('STORE: addToGroup', nodeId, 'to', groupId);
             return { nodes };
         });
     },
@@ -359,7 +354,6 @@ export const useFlowStore = create<VisualFlowStore>((set, get) => ({
                 // Internal nodes keep their next if pointing to another grouped node
             });
 
-            console.log('STORE: createGroupFromNodes', nodeIds, 'new group:', groupId);
             return { nodes };
         });
     },
@@ -517,8 +511,6 @@ export const useFlowStore = create<VisualFlowStore>((set, get) => ({
             let nextRootId = state.rootId;
             let currentTarget = { ...target };
 
-            console.log('STORE: moveNodes START', { ids, target });
-
             // 1. Detach all nodes first (Safe Removal)
             // We verify if we are moving the Root
             ids.forEach(id => {
@@ -556,7 +548,6 @@ export const useFlowStore = create<VisualFlowStore>((set, get) => ({
                 }
             });
 
-            console.log('STORE: moveNodes COMPLETE', { nextRootId });
             return { nodes: nextNodes, rootId: nextRootId }; // Return updated state
         });
     },

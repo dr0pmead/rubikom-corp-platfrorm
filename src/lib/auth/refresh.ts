@@ -1,12 +1,15 @@
 import { cookies } from 'next/headers';
 
-const API_Base = process.env.NEXT_PUBLIC_RPLUS_API_URL || 'http://localhost'; // Ensure this uses internal docker URL if SSR
+// Server-side: prefer internal k8s URL, fallback to public
+const API_Base =
+    process.env.API_URL ||
+    process.env.RPLUS_API_URL ||
+    process.env.NEXT_PUBLIC_RPLUS_API_URL ||
+    'http://localhost';
 
 export async function refreshSession(refreshToken: string, deviceId?: string): Promise<boolean> {
     try {
-        // Use internal Docker URL for server-side calls if possible, or public URL
-        // Ideally strict separation: process.env.RPLUS_INTERNAL_API_URL
-        const apiUrl = process.env.RPLUS_INTERNAL_API_URL || API_Base;
+        const apiUrl = API_Base;
 
         const res = await fetch(`${apiUrl}/api/auth/refresh`, {
             method: 'POST',

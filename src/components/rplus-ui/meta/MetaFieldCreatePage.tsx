@@ -261,7 +261,7 @@ export function MetaFieldCreatePage({
                         </FormRow>
 
                         <FormRow label="Sort order">
-                            <Input type="number" value={sortOrder} onUpdate={(v) => setSortOrder(Number(v))} />
+                            <Input type="number" value={String(sortOrder)} onUpdate={(v) => setSortOrder(Number(v))} />
                         </FormRow>
 
                         <div className="h-px bg-border/50 my-4" />
@@ -323,7 +323,7 @@ export function MetaFieldCreatePage({
     );
 
     if (permissions && permissions.length > 0) {
-        return <AccessGate capability={permissions}>{pageCreateContent}</AccessGate>;
+        return <AccessGate capability={permissions as any}>{pageCreateContent}</AccessGate>;
     }
 
     return pageCreateContent;

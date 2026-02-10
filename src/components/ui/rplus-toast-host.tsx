@@ -74,15 +74,15 @@ export function RPlusToastHost() {
           const duration = item.duration ?? (item.type === "loading" ? undefined : DEFAULT_DURATION);
           const transition =
             item.state === "exiting"
-              ? { duration: 0.28, ease: [0.22, 1, 0.36, 1] }
+              ? { duration: 0.28, ease: [0.22, 1, 0.36, 1] as const }
               : {
-                  type: "spring",
-                  stiffness: 190,
-                  damping: 22,
-                  mass: 0.95,
-                  opacity: { duration: 0.35, ease: [0.22, 1, 0.36, 1] },
-                  scale: { duration: 0.35, ease: [0.22, 1, 0.36, 1] },
-                };
+                type: "spring" as const,
+                stiffness: 190,
+                damping: 22,
+                mass: 0.95,
+                opacity: { duration: 0.35, ease: [0.22, 1, 0.36, 1] as const },
+                scale: { duration: 0.35, ease: [0.22, 1, 0.36, 1] as const },
+              };
           return (
             <motion.div
               key={item.id}

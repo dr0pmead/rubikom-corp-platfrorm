@@ -37,5 +37,7 @@
     "source_sync": "Sync",
     "source_all": "All sources",
     "filter_source": "Source",
-    "filter_synced_only": "Synced only"
+    "filter_synced_only": "Synced only",
+    "delete_item_title": "Delete item",
+    "delete_item_desc": "Are you sure you want to delete this item? This action cannot be undone."
 }

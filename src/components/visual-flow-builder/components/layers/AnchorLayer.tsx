@@ -1,5 +1,6 @@
 import { cn } from '@/lib/utils';
 import { Plus } from 'lucide-react';
+import { LayoutAnchor } from '../../engine/LayoutEngine.types';
 
 interface AnchorLayerProps {
     anchors: LayoutAnchor[];

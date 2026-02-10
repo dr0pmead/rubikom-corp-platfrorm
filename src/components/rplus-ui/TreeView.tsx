@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState, memo } from "react";
 import { ChevronRight } from "@gravity-ui/icons";
+import { Icon } from "@gravity-ui/uikit";
 import { cn } from "@/lib/utils";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -73,7 +74,7 @@ const TreeNodeItem = memo(function TreeNodeItem({
                     )}
                     style={{ transform: isExpanded ? "rotate(90deg)" : "rotate(0deg)" }}
                 >
-                    <ChevronRight size={14} />
+                    <Icon data={ChevronRight} size={14} />
                 </button>
 
                 {/* Name */}

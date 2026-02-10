@@ -1,0 +1,25 @@
+# docker-compose for RPlus Admin Panel (production build)
+# Usage:
+#   Without Vault: docker compose up --build -d
+#   With Vault:    VAULT_ADDR=http://vault:8200 VAULT_TOKEN=<token> docker compose up --build -d
+
+services:
+  admin-panel:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://api.rplus.local}
+        NEXT_PUBLIC_RPLUS_API_URL: ${NEXT_PUBLIC_RPLUS_API_URL:-https://api.rplus.local}
+        NEXT_PUBLIC_REALTIME_URL: ${NEXT_PUBLIC_REALTIME_URL:-}
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-}
+    image: rplus-admin-panel:latest
+    container_name: rplus-admin-panel
+    restart: unless-stopped
+    ports:
+      - "${ADMIN_PORT:-3000}:3000"
+    environment:
+      - NODE_ENV=production
+      # Vault (optional — if set, entrypoint loads env from Vault at startup)
+      - VAULT_ADDR=${VAULT_ADDR:-}
+      - VAULT_TOKEN=${VAULT_TOKEN:-}

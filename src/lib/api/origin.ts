@@ -1,8 +1,17 @@
-const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL ||
-  process.env.NEXT_PUBLIC_RPLUS_API_URL ||
-  process.env.NEXT_PUBLIC_APP_URL ||
-  "";
+// Server-side: prefer internal URL (no Traefik roundtrip inside k8s)
+// Client-side: always use public NEXT_PUBLIC_* (baked into JS bundle)
+const isServer = typeof window === "undefined";
+
+const API_BASE = isServer
+  ? (process.env.API_URL ||
+    process.env.RPLUS_API_URL ||
+    process.env.NEXT_PUBLIC_API_URL ||
+    process.env.NEXT_PUBLIC_RPLUS_API_URL ||
+    "")
+  : (process.env.NEXT_PUBLIC_API_URL ||
+    process.env.NEXT_PUBLIC_RPLUS_API_URL ||
+    process.env.NEXT_PUBLIC_APP_URL ||
+    "");
 
 function normalizeApiOrigin(value: string): string {
   const trimmed = value.replace(/\/+$/, "");

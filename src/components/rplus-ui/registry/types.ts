@@ -7,30 +7,30 @@
   | {
     type: "text";
     text: string;
-    tone?: "default" | "muted";
-    align?: "left" | "right";
+    tone?: "default" | "muted" | "strong" | "weak" | "positive" | "warning" | "danger";
+    align?: "left" | "right" | "center";
   }
   | {
     type: "switch";
     checked: boolean;
     onCheckedChange: (checked: boolean) => void;
-    align?: "left" | "right";
+    align?: "left" | "right" | "center";
   }
   | {
     type: "secret";
     value: string;
-    align?: "left" | "right";
+    align?: "left" | "right" | "center";
   }
   | {
     type: "badge";
     text: string;
     tone?: "default" | "success" | "warning" | "danger" | "info" | "neutral";
-    align?: "left" | "right";
+    align?: "left" | "right" | "center";
   }
   | {
     type: "badge-list";
     badges: { text: string; tone?: "default" | "success" | "warning" | "danger" | "info" | "neutral" }[];
-    align?: "left" | "right";
+    align?: "left" | "right" | "center";
   }
   | {
     type: "custom";

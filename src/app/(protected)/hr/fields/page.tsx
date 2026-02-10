@@ -524,7 +524,7 @@ export default function HrFieldsPage() {
                           </label>
                           <MultiValueInput
                             values={(editField.options.options as Array<string | number>) ?? []}
-                            onChange={(next) => updateEditOptions({ options: next })}
+                            onChange={(next) => updateEditOptions({ options: next as HrFieldOptions["options"] })}
                             disabled={!canManage || editField.isSystem}
                             placeholder="Добавить значение"
                           />
@@ -727,7 +727,7 @@ export default function HrFieldsPage() {
                   </label>
                   <MultiValueInput
                     values={(draft.options.options as Array<string | number>) ?? []}
-                    onChange={(next) => updateDraftOptions({ options: next })}
+                    onChange={(next) => updateDraftOptions({ options: next as HrFieldOptions["options"] })}
                     placeholder="Добавить значение"
                   />
                 </div>

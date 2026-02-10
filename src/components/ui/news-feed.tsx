@@ -3,6 +3,7 @@
 import { Icon } from '@gravity-ui/uikit';
 import { Heart, Comment, ArrowUpFromSquare, Paperclip, Ellipsis } from '@gravity-ui/icons';
 import { useState } from 'react';
+import { motion } from 'framer-motion';
 
 interface Comment {
     id: string;
@@ -75,7 +76,7 @@ export function NewsPost({
     const hiddenCommentsCount = comments.length - 2;
 
     return (
-        <div
+        <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.3, ease: "easeOut" }}
@@ -117,7 +118,7 @@ export function NewsPost({
             {attachments.length > 0 && (
                 <div className="mb-5 space-y-2.5">
                     {attachments.map((attachment, index) => (
-                        <div
+                        <motion.div
                             key={index}
                             initial={{ opacity: 0, scale: 0.95 }}
                             animate={{ opacity: 1, scale: 1 }}
@@ -135,152 +136,152 @@ export function NewsPost({
                                     {attachment.type === 'image' ? 'Изображение' : 'Документ'}
                                 </p>
                             </div>
-                        </div>
+                        </motion.div>
                     ))}
                 </div>
             )}
 
             {/* Actions Bar */}
             <div className="flex items-center gap-1 pt-4 border-t border-foreground/[0.06]">
-                <div
+                <motion.div
                     whileTap={{ scale: 0.95 }}
                     onClick={handleLike}
                     className={`flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] transition-all ${isLiked
-                            ? 'text-brand-red bg-brand-red/10'
-                            : 'text-foreground/60 hover:text-foreground hover:bg-foreground/[0.04]'
+                        ? 'text-brand-red bg-brand-red/10'
+                        : 'text-foreground/60 hover:text-foreground hover:bg-foreground/[0.04]'
                         }`}
                 >
                     <Icon data={Heart} size={17} />
                     {likeCount > 0 && <span className="text-[13px] font-semibold">{likeCount}</span>}
-                </div>
+                </motion.div>
 
-                <div
+                <motion.div
                     whileTap={{ scale: 0.95 }}
                     onClick={() => setShowCommentInput(!showCommentInput)}
                     className="flex items-center gap-1.5 px-3 py-1.5 text-foreground/60 hover:text-foreground hover:bg-foreground/[0.04] rounded-[10px] transition-all"
                 >
                     <Icon data={Comment} size={17} />
                     {comments.length > 0 && <span className="text-[13px] font-semibold">{comments.length}</span>}
-                </div>
+                </motion.div>
 
-                <div
+                <motion.div
                     whileTap={{ scale: 0.95 }}
                     className="flex items-center gap-1.5 px-3 py-1.5 text-foreground/60 hover:text-foreground hover:bg-foreground/[0.04] rounded-[10px] transition-all"
                 >
                     <Icon data={ArrowUpFromSquare} size={17} />
                     {shares > 0 && <span className="text-[13px] font-semibold">{shares}</span>}
-                </div>
+                </motion.div>
             </div>
 
             {/* Comments Section */}
-            
-                {comments.length > 0 && (
-                    <div
-                        initial={{ opacity: 0, height: 0 }}
-                        animate={{ opacity: 1, height: 'auto' }}
-                        exit={{ opacity: 0, height: 0 }}
-                        transition={{ duration: 0.2 }}
-                        className="mt-5 pt-5 border-t border-foreground/[0.06] space-y-4"
-                    >
-                        {/* Show All Comments Toggle */}
-                        {!showAllComments && hiddenCommentsCount > 0 && (
-                            <div
-                                initial={{ opacity: 0 }}
-                                animate={{ opacity: 1 }}
-                                onClick={() => setShowAllComments(true)}
-                                className="text-[13px] text-foreground/60 hover:text-brand-red font-semibold transition-colors"
-                            >
-                                Показать все комментарии ({comments.length})
-                            </div>
-                        )}
 
-                        {/* Comments List */}
-                        
-                            {visibleComments.map((comment, index) => (
-                                <div
-                                    key={comment.id}
-                                    initial={{ opacity: 0, x: -20 }}
-                                    animate={{ opacity: 1, x: 0 }}
-                                    exit={{ opacity: 0, x: -20 }}
-                                    transition={{ delay: index * 0.05 }}
-                                    className="flex gap-3"
-                                >
-                                    <div className="flex-shrink-0 w-9 h-9 rounded-[12px] bg-foreground/[0.08] flex items-center justify-center">
-                                        <span className="text-[11px] font-bold text-foreground/70">{comment.author.initials}</span>
-                                    </div>
-                                    <div className="flex-1 bg-foreground/[0.03] rounded-[14px] p-3.5">
-                                        <div className="flex items-center gap-2 mb-1">
-                                            <span className="text-[13px] font-semibold text-foreground">{comment.author.name}</span>
-                                            <span className="text-[11px] text-foreground/45">{comment.timestamp}</span>
-                                        </div>
-                                        <p className="text-[13px] text-foreground/90 leading-[1.5]">{comment.content}</p>
-                                    </div>
+            {comments.length > 0 && (
+                <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={{ duration: 0.2 }}
+                    className="mt-5 pt-5 border-t border-foreground/[0.06] space-y-4"
+                >
+                    {/* Show All Comments Toggle */}
+                    {!showAllComments && hiddenCommentsCount > 0 && (
+                        <motion.div
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            onClick={() => setShowAllComments(true)}
+                            className="text-[13px] text-foreground/60 hover:text-brand-red font-semibold transition-colors"
+                        >
+                            Показать все комментарии ({comments.length})
+                        </motion.div>
+                    )}
+
+                    {/* Comments List */}
+
+                    {visibleComments.map((comment, index) => (
+                        <motion.div
+                            key={comment.id}
+                            initial={{ opacity: 0, x: -20 }}
+                            animate={{ opacity: 1, x: 0 }}
+                            exit={{ opacity: 0, x: -20 }}
+                            transition={{ delay: index * 0.05 }}
+                            className="flex gap-3"
+                        >
+                            <div className="flex-shrink-0 w-9 h-9 rounded-[12px] bg-foreground/[0.08] flex items-center justify-center">
+                                <span className="text-[11px] font-bold text-foreground/70">{comment.author.initials}</span>
+                            </div>
+                            <div className="flex-1 bg-foreground/[0.03] rounded-[14px] p-3.5">
+                                <div className="flex items-center gap-2 mb-1">
+                                    <span className="text-[13px] font-semibold text-foreground">{comment.author.name}</span>
+                                    <span className="text-[11px] text-foreground/45">{comment.timestamp}</span>
                                 </div>
-                            ))}
-                        
-
-                        {/* Collapse Comments */}
-                        {showAllComments && comments.length > 2 && (
-                            <div
-                                initial={{ opacity: 0 }}
-                                animate={{ opacity: 1 }}
-                                onClick={() => setShowAllComments(false)}
-                                className="text-[13px] text-foreground/60 hover:text-brand-red font-semibold transition-colors"
-                            >
-                                Скрыть комментарии
+                                <p className="text-[13px] text-foreground/90 leading-[1.5]">{comment.content}</p>
                             </div>
-                        )}
-                    </div>
-                )}
-            
+                        </motion.div>
+                    ))}
+
+
+                    {/* Collapse Comments */}
+                    {showAllComments && comments.length > 2 && (
+                        <motion.div
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            onClick={() => setShowAllComments(false)}
+                            className="text-[13px] text-foreground/60 hover:text-brand-red font-semibold transition-colors"
+                        >
+                            Скрыть комментарии
+                        </motion.div>
+                    )}
+                </motion.div>
+            )}
+
 
             {/* Comment Input */}
-            
-                {showCommentInput && (
-                    <div
-                        initial={{ opacity: 0, height: 0 }}
-                        animate={{ opacity: 1, height: 'auto' }}
-                        exit={{ opacity: 0, height: 0 }}
-                        transition={{ duration: 0.2 }}
-                        className="mt-5 pt-5 border-t border-foreground/[0.06]"
-                    >
-                        <div className="flex gap-3">
-                            <div className="flex-shrink-0 w-9 h-9 rounded-[12px] bg-foreground/[0.08] flex items-center justify-center">
-                                <span className="text-[11px] font-bold text-foreground/70">АД</span>
-                            </div>
-                            <div className="flex-1">
-                                <input
-                                    type="text"
-                                    value={newComment}
-                                    onChange={(e) => setNewComment(e.target.value)}
-                                    onKeyDown={(e) => e.key === 'Enter' && handleAddComment()}
-                                    placeholder="Добавить комментарий..."
-                                    className="w-full px-4 py-2.5 bg-foreground/[0.03] border border-foreground/[0.06] rounded-[12px] text-[13px] text-foreground placeholder:text-foreground/50 focus:outline-none focus:border-brand-red/30 focus:bg-foreground/[0.04] transition-all"
-                                    autoFocus
-                                />
-                                <div className="flex gap-2 mt-2">
-                                    <button
-                                        onClick={handleAddComment}
-                                        className="px-4 py-1.5 bg-brand-red text-white rounded-[10px] text-[12px] font-semibold hover:bg-brand-red/90 transition-colors"
-                                    >
-                                        Отправить
-                                    </button>
-                                    <button
-                                        onClick={() => {
-                                            setShowCommentInput(false);
-                                            setNewComment('');
-                                        }}
-                                        className="px-4 py-1.5 text-foreground/70 hover:text-foreground text-[12px] font-semibold transition-colors"
-                                    >
-                                        Отмена
-                                    </button>
-                                </div>
+
+            {showCommentInput && (
+                <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={{ duration: 0.2 }}
+                    className="mt-5 pt-5 border-t border-foreground/[0.06]"
+                >
+                    <div className="flex gap-3">
+                        <div className="flex-shrink-0 w-9 h-9 rounded-[12px] bg-foreground/[0.08] flex items-center justify-center">
+                            <span className="text-[11px] font-bold text-foreground/70">АД</span>
+                        </div>
+                        <div className="flex-1">
+                            <input
+                                type="text"
+                                value={newComment}
+                                onChange={(e) => setNewComment(e.target.value)}
+                                onKeyDown={(e) => e.key === 'Enter' && handleAddComment()}
+                                placeholder="Добавить комментарий..."
+                                className="w-full px-4 py-2.5 bg-foreground/[0.03] border border-foreground/[0.06] rounded-[12px] text-[13px] text-foreground placeholder:text-foreground/50 focus:outline-none focus:border-brand-red/30 focus:bg-foreground/[0.04] transition-all"
+                                autoFocus
+                            />
+                            <div className="flex gap-2 mt-2">
+                                <button
+                                    onClick={handleAddComment}
+                                    className="px-4 py-1.5 bg-brand-red text-white rounded-[10px] text-[12px] font-semibold hover:bg-brand-red/90 transition-colors"
+                                >
+                                    Отправить
+                                </button>
+                                <button
+                                    onClick={() => {
+                                        setShowCommentInput(false);
+                                        setNewComment('');
+                                    }}
+                                    className="px-4 py-1.5 text-foreground/70 hover:text-foreground text-[12px] font-semibold transition-colors"
+                                >
+                                    Отмена
+                                </button>
                             </div>
                         </div>
                     </div>
-                )}
-            
-        </div>
+                </motion.div>
+            )}
+
+        </motion.div>
     );
 }
 

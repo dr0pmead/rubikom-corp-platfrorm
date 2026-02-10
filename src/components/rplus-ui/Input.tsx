@@ -17,6 +17,8 @@ type InputProps = TextInputProps & {
   animateWidth?: { collapsed: number; expanded: number };
   label?: string;
   description?: string;
+  onMouseEnter?: React.MouseEventHandler<HTMLElement>;
+  onMouseLeave?: React.MouseEventHandler<HTMLElement>;
 };
 
 const BASE_BG = "var(--rplus-input-bg-base)";
@@ -35,8 +37,8 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
     clearable,
     loading,
     animateWidth,
-    leftContent,
-    rightContent,
+    startContent,
+    endContent,
     value,
     onUpdate,
     disabled,
@@ -51,7 +53,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
 
   const bg = isFocused ? FOCUS_BG : isHovered ? HOVER_BG : BASE_BG;
 
-  const resolvedLeftContent = leftContent ?? (leadingIcon ? <Icon data={leadingIcon} size={16} className="text-foreground/60" /> : undefined);
+  const resolvedLeftContent = startContent ?? (leadingIcon ? <Icon data={leadingIcon} size={16} className="text-foreground/60" /> : undefined);
 
   const resolvedRightContent = useMemo(() => {
     const items: React.ReactNode[] = [];
@@ -74,12 +76,12 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
     if (trailingIcon) {
       items.push(<Icon key="trailing" data={trailingIcon} size={16} className="text-foreground/60" />);
     }
-    if (rightContent) {
-      items.push(<span key="right">{rightContent}</span>);
+    if (endContent) {
+      items.push(<span key="right">{endContent}</span>);
     }
-    if (items.length === 0) return rightContent;
+    if (items.length === 0) return endContent;
     return <div className={styles.rightContent}>{items}</div>;
-  }, [loading, clearable, value, disabled, trailingIcon, rightContent, onUpdate]);
+  }, [loading, clearable, value, disabled, trailingIcon, endContent, onUpdate]);
 
   const content = (
     <motion.div
@@ -106,10 +108,8 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
           setIsFocused(false);
           onBlur?.(event);
         }}
-        onMouseEnter={onMouseEnter}
-        onMouseLeave={onMouseLeave}
-        leftContent={resolvedLeftContent}
-        rightContent={resolvedRightContent}
+        startContent={resolvedLeftContent}
+        endContent={resolvedRightContent}
       />
     </motion.div>
   );

@@ -336,10 +336,11 @@ export default function CreateListItemPage() {
         if (field.dataType === "date" || field.dataType === "datetime") {
             return (
                 <FormRow key={field.key} label={label} required={required}>
-                    <Input
+                    <input
                         type="date"
+                        className="w-full rounded-lg border border-border/60 bg-[var(--rplus-input-bg-base)] px-3 py-2 text-sm text-foreground outline-none focus:border-brand-500 transition-colors disabled:opacity-50"
                         value={value ?? ""}
-                        onUpdate={(v) => updateItemValue(field.key, v)}
+                        onChange={(e) => updateItemValue(field.key, e.target.value)}
                         disabled={isReadOnly}
                     />
                 </FormRow>
@@ -351,11 +352,10 @@ export default function CreateListItemPage() {
                 return (
                     <FormRow key={field.key} label={label} required={required}>
                         <MultiValueInput
-                            value={Array.isArray(value) ? value : []}
-                            onUpdate={(v) => updateItemValue(field.key, v)}
+                            values={Array.isArray(value) ? value : []}
+                            onChange={(v) => updateItemValue(field.key, v)}
                             disabled={isReadOnly}
                             options={selectOptions}
-                            isLoading={isSelectLoading}
                             placeholder={options.placeholder}
                         />
                     </FormRow>
@@ -368,7 +368,7 @@ export default function CreateListItemPage() {
                         value={value ?? ""}
                         onValueChange={(v) => updateItemValue(field.key, v)}
                         options={selectOptions}
-                        isLoading={isSelectLoading}
+                        loading={isSelectLoading}
                         disabled={isReadOnly}
                         placeholder={options.placeholder}
                     />
@@ -383,7 +383,6 @@ export default function CreateListItemPage() {
                         label={label}
                         checked={Boolean(value)}
                         onUpdate={(v) => updateItemValue(field.key, v)}
-                        disabled={isReadOnly}
                     />
                 </FormRow>
             );
@@ -523,7 +522,7 @@ export default function CreateListItemPage() {
                         </h3>
 
                         <FormRow label="Порядок сортировки">
-                            <Input type="number" value={itemOrder} onUpdate={(v) => setItemOrder(Number(v) || 0)} />
+                            <Input type="number" value={String(itemOrder)} onUpdate={(v) => setItemOrder(Number(v) || 0)} />
                         </FormRow>
 
                         <FormRow label="Активен">

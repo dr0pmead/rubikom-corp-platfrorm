@@ -1,5 +1,10 @@
 
-const API_Base = process.env.NEXT_PUBLIC_RPLUS_API_URL || 'http://localhost';
+// Server-side: prefer internal k8s URL, fallback to public
+const API_Base =
+    process.env.API_URL ||
+    process.env.RPLUS_API_URL ||
+    process.env.NEXT_PUBLIC_RPLUS_API_URL ||
+    'http://localhost';
 
 export interface AuthTokens {
     accessToken: string;
@@ -8,14 +13,7 @@ export interface AuthTokens {
 
 export async function fetchNewTokens(refreshToken: string): Promise<AuthTokens | null> {
     try {
-        // In Middleware (Edge), we might need the full URL.
-        // We use the same env var logic (prefer internal if checking from node, but this is edge).
-        // Middleware runs in a specific env.
-
-        // For simplicity in Docker, we often target the Gateway Public URL or Internal if accessible.
-        // If Middleware runs on Vercel/Edge, it must be public URL.
-        // If in Docker container (Next.js), it can be internal.
-        const apiUrl = process.env.RPLUS_INTERNAL_API_URL || API_Base;
+        const apiUrl = API_Base;
 
         const res = await fetch(`${apiUrl}/api/auth/refresh`, {
             method: 'POST',
